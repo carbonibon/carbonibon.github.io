@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import type { ArchiveIndex } from '../engine/store'
-import { ARCHIVE_POSITIONS } from './world/ArchiveGallery'
+import { ARCHIVE_POSITIONS } from './world/ArtifactPrisms'
 
-const KEYFRAMES = [0.0, 0.14, 0.28, 0.47, 0.57, 0.67, 0.75, 0.85, 0.98] as const
+const KEYFRAMES = [0.0, 0.14, 0.22, 0.33, 0.49, 0.59, 0.69, 0.78, 0.86, 0.96, 1.0] as const
 
 function catmullChannel(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t
@@ -56,7 +56,7 @@ function sampleKeyframed(
   )
 }
 
-export class MangaCameraRig {
+export class WorldCameraRig {
   private readonly desktopPos: THREE.Vector3[]
   private readonly desktopLook: THREE.Vector3[]
   private readonly mobilePos: THREE.Vector3[]
@@ -64,8 +64,8 @@ export class MangaCameraRig {
 
   private readonly targetPos = new THREE.Vector3()
   private readonly targetLook = new THREE.Vector3()
-  private readonly currentPos = new THREE.Vector3(0, 0.3, 44.0)
-  private readonly currentLook = new THREE.Vector3(0, 0.25, 36.0)
+  private readonly currentPos = new THREE.Vector3(0, 0.35, 44.5)
+  private readonly currentLook = new THREE.Vector3(0, 0.25, 34.8)
   private readonly forwardVec = new THREE.Vector3()
   private readonly rightVec = new THREE.Vector3()
   private readonly upVec = new THREE.Vector3(0, 1, 0)
@@ -75,52 +75,59 @@ export class MangaCameraRig {
 
   constructor() {
     this.desktopPos = [
-      new THREE.Vector3(0.0, 0.3, 44.0),    // 0.00 Ch.01 Cover
-      new THREE.Vector3(0.0, 0.35, 39.2),   // 0.14 Cover slice moment
-      new THREE.Vector3(0.0, 0.35, 18.5),   // 0.28 Ch.02 Shattered Spread
-      new THREE.Vector3(1.45, 0.25, -10.8), // 0.47 Ch.03 Archive 01
-      new THREE.Vector3(-1.45, 0.28, -22.8), // 0.57 Ch.03 Archive 02
-      new THREE.Vector3(1.45, 0.22, -34.8), // 0.67 Ch.03 Archive 03
-      new THREE.Vector3(0.0, 0.35, -49.0),  // 0.75 Ch.04 Domain Mudra Hand
-      new THREE.Vector3(0.0, 0.45, -62.0),  // 0.85 Ch.04 Black Hole Sandbox
-      new THREE.Vector3(0.0, 0.2, -65.5),   // 0.98 Ch.05 Finale
+      new THREE.Vector3(0.0, 0.35, 44.5),   // 0.00 Act I The Inkwell
+      new THREE.Vector3(0.0, 0.38, 39.8),   // 0.14 Act I Cleave poise
+      new THREE.Vector3(0.0, 0.48, 28.5),   // 0.22 Act I -> II Fracture crossing
+      new THREE.Vector3(0.0, 0.62, 19.4),   // 0.33 Act II Fracture Engine + Gravity Well
+      new THREE.Vector3(-0.25, 0.42, -10.2), // 0.49 Act III Prism 01
+      new THREE.Vector3(0.25, 0.44, -22.2),  // 0.59 Act III Prism 02
+      new THREE.Vector3(-0.25, 0.40, -34.2), // 0.69 Act III Prism 03
+      new THREE.Vector3(0.0, 0.45, -48.2),   // 0.78 Act IV Domain Portal
+      new THREE.Vector3(0.0, 1.35, -60.2),   // 0.86 Act IV Flamm's Funnel + Slingshot
+      new THREE.Vector3(0.0, 0.42, -63.6),   // 0.96 Act V Eclipse Horizon
+      new THREE.Vector3(0.0, 0.32, -64.4),   // 1.00 Act V Equilibrium
     ]
 
     this.desktopLook = [
-      new THREE.Vector3(0.0, 0.25, 36.0),
-      new THREE.Vector3(0.0, 0.25, 34.0),
-      new THREE.Vector3(0.0, 0.25, 10.0),
-      new THREE.Vector3(-0.75, 0.2, -18.0),
-      new THREE.Vector3(0.75, 0.25, -30.0),
-      new THREE.Vector3(-0.75, 0.2, -42.0),
-      new THREE.Vector3(0.0, 0.15, -58.0),
-      new THREE.Vector3(0.0, 0.4, -84.0),
-      new THREE.Vector3(0.0, -0.45, -84.0),
+      new THREE.Vector3(0.0, 0.25, 34.8),
+      new THREE.Vector3(0.0, 0.25, 34.8),
+      new THREE.Vector3(0.0, 0.30, 14.0),
+      new THREE.Vector3(0.0, 0.35, 9.5),
+      new THREE.Vector3(-0.45, 0.30, -18.0),
+      new THREE.Vector3(0.45, 0.32, -30.0),
+      new THREE.Vector3(-0.45, 0.30, -42.0),
+      new THREE.Vector3(0.0, 0.25, -58.0),
+      new THREE.Vector3(0.0, 0.15, -84.0),
+      new THREE.Vector3(0.0, -0.25, -84.0),
+      new THREE.Vector3(0.0, -0.35, -84.0),
     ]
 
-    // Portrait 390x844 framing keeps every 3:4 & 16:9 panel centered above mobile bottom captions
     this.mobilePos = [
-      new THREE.Vector3(0.0, 0.45, 45.2),
-      new THREE.Vector3(0.0, 0.48, 40.0),
-      new THREE.Vector3(0.0, 0.35, 19.6),
-      new THREE.Vector3(-0.35, 0.15, -8.6),
-      new THREE.Vector3(0.35, 0.15, -20.6),
-      new THREE.Vector3(-0.35, 0.15, -32.6),
-      new THREE.Vector3(0.0, 0.35, -48.0),
-      new THREE.Vector3(0.0, 0.45, -54.0),
-      new THREE.Vector3(0.0, 0.35, -57.0),
+      new THREE.Vector3(0.0, 0.55, 45.8),
+      new THREE.Vector3(0.0, 0.55, 40.6),
+      new THREE.Vector3(0.0, 0.62, 29.0),
+      new THREE.Vector3(0.0, 0.72, 20.6),
+      new THREE.Vector3(0.32, 0.45, -8.4),
+      new THREE.Vector3(-0.32, 0.45, -20.4),
+      new THREE.Vector3(0.32, 0.45, -32.4),
+      new THREE.Vector3(0.0, 0.48, -47.2),
+      new THREE.Vector3(0.0, 1.25, -53.8),
+      new THREE.Vector3(0.0, 0.52, -56.4),
+      new THREE.Vector3(0.0, 0.44, -57.2),
     ]
 
     this.mobileLook = [
-      new THREE.Vector3(0.0, 0.15, 36.0),
-      new THREE.Vector3(0.0, 0.15, 34.0),
-      new THREE.Vector3(0.0, 0.1, 10.0),
-      new THREE.Vector3(-0.35, -0.05, -18.0),
-      new THREE.Vector3(0.35, -0.05, -30.0),
-      new THREE.Vector3(-0.35, -0.05, -42.0),
-      new THREE.Vector3(0.0, 0.1, -58.0),
-      new THREE.Vector3(0.0, 0.2, -84.0),
-      new THREE.Vector3(0.0, -0.35, -84.0),
+      new THREE.Vector3(0.0, 0.12, 34.8),
+      new THREE.Vector3(0.0, 0.12, 34.8),
+      new THREE.Vector3(0.0, 0.18, 14.0),
+      new THREE.Vector3(0.0, 0.18, 9.5),
+      new THREE.Vector3(-0.35, 0.05, -18.0),
+      new THREE.Vector3(0.35, 0.05, -30.0),
+      new THREE.Vector3(-0.35, 0.05, -42.0),
+      new THREE.Vector3(0.0, 0.15, -58.0),
+      new THREE.Vector3(0.0, 0.05, -84.0),
+      new THREE.Vector3(0.0, -0.22, -84.0),
+      new THREE.Vector3(0.0, -0.28, -84.0),
     ]
   }
 
@@ -148,24 +155,27 @@ export class MangaCameraRig {
 
     if (inspectedArchive >= 0) {
       const aPos = ARCHIVE_POSITIONS[inspectedArchive]!
-      const ax = isPortrait ? Math.sign(aPos[0]) * 0.35 : aPos[0]
+      const ax = isPortrait ? Math.sign(aPos[0]) * 0.42 : aPos[0]
+      const ay = isPortrait ? 0.62 : 0.35
       const zOff = isPortrait ? 8.8 : 6.4
-      this.targetPos.set(ax * 0.82, aPos[1] + 0.1, aPos[2] + zOff)
-      this.targetLook.set(ax, aPos[1], aPos[2])
+      // Shift look slightly right on desktop so prism frames cleanly to the left of the solid right dossier
+      const lookOffX = isPortrait ? 0 : 0.72
+      this.targetPos.set(ax * 0.88 - lookOffX * 0.25, ay + 0.08, aPos[2] + zOff)
+      this.targetLook.set(ax + lookOffX, ay - (isPortrait ? 0.25 : 0), aPos[2])
     }
 
     this.forwardVec.subVectors(this.targetLook, this.targetPos).normalize()
     this.rightVec.crossVectors(this.forwardVec, this.upVec).normalize()
-    const parallaxScale = inspectedArchive >= 0 ? 0.12 : 0.32
+    const parallaxScale = inspectedArchive >= 0 ? 0.10 : 0.32
     this.targetPos.addScaledVector(this.rightVec, pointerX * parallaxScale)
     this.targetPos.y += pointerY * (parallaxScale * 0.55)
 
-    const damp = immediate || reducedMotion ? 1 : 1 - Math.pow(1 - 0.12, dtSec * 60)
+    const damp = immediate || reducedMotion ? 1 : 1 - Math.pow(1 - 0.12, Math.min(dtSec, 0.05) * 60)
     this.currentPos.lerp(this.targetPos, damp)
     this.currentLook.lerp(this.targetLook, damp)
 
     const baseFov = isPortrait ? 56 : 46
-    const velStretch = reducedMotion ? 0 : Math.min(smoothVelocity, 1.4) * 6.5
+    const velStretch = reducedMotion ? 0 : Math.min(smoothVelocity, 1.4) * 6.0
     const targetFov = baseFov + velStretch
     this.currentFov += (targetFov - this.currentFov) * damp
 

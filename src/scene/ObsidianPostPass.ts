@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import type { VisualMode } from '../engine/store'
+import { probeHalfFloatSupport } from './InkFluidSim'
 import {
   BLUR_FRAG,
   BRIGHT_EXTRACT_FRAG,
-  MANGA_COMPOSITE_FRAG,
-  POST_FULLSCREEN_VERT,
-} from './shaders/mangaPost.glsl'
+  OBSIDIAN_COMPOSITE_FRAG,
+  OBSIDIAN_POST_VERT,
+} from './shaders/obsidianPost.glsl'
 
 function createFullscreenTriangle(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry()
@@ -14,15 +15,16 @@ function createFullscreenTriangle(): THREE.BufferGeometry {
   return geo
 }
 
-export class MangaPostPass {
+export class ObsidianPostPass {
+  readonly isFloat: boolean
   readonly sceneTarget: THREE.WebGLRenderTarget
   private readonly bloomA: THREE.WebGLRenderTarget
   private readonly bloomB: THREE.WebGLRenderTarget
 
-  private readonly postScene: THREE.Scene
-  private readonly postCamera: THREE.OrthographicCamera
-  private readonly quadGeo: THREE.BufferGeometry
-  private readonly quadMesh: THREE.Mesh
+  private readonly postScene = new THREE.Scene()
+  private readonly postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly triGeo: THREE.BufferGeometry
+  private readonly triMesh: THREE.Mesh
 
   private readonly brightMat: THREE.RawShaderMaterial
   private readonly blurMat: THREE.RawShaderMaterial
@@ -31,48 +33,32 @@ export class MangaPostPass {
   private bloomW = 1
   private bloomH = 1
 
-  constructor(renderer: THREE.WebGLRenderer, widthPx: number, heightPx: number) {
-    const gl = renderer.getContext()
-    const extFloat = gl.getExtension('EXT_color_buffer_float')
-    const extHalf = gl.getExtension('EXT_color_buffer_half_float')
-    let texType: THREE.TextureDataType =
-      renderer.capabilities.isWebGL2 && (extFloat || extHalf)
-        ? THREE.HalfFloatType
-        : THREE.UnsignedByteType
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    widthPx: number,
+    heightPx: number,
+    fluidVelTex: THREE.Texture,
+    fluidDyeTex: THREE.Texture,
+    fluidSignedMode: number,
+  ) {
+    this.isFloat = probeHalfFloatSupport(renderer)
+    const texType = this.isFloat ? THREE.HalfFloatType : THREE.UnsignedByteType
 
     const w = Math.max(1, Math.floor(widthPx))
     const h = Math.max(1, Math.floor(heightPx))
     this.bloomW = Math.max(1, Math.floor(w * 0.25))
     this.bloomH = Math.max(1, Math.floor(h * 0.25))
 
-    let testTarget = new THREE.WebGLRenderTarget(w, h, {
+    this.sceneTarget = new THREE.WebGLRenderTarget(w, h, {
       type: texType,
       format: THREE.RGBAFormat,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
       stencilBuffer: false,
+      generateMipmaps: false,
     })
 
-    if (texType === THREE.HalfFloatType) {
-      renderer.setRenderTarget(testTarget)
-      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
-      renderer.setRenderTarget(null)
-      if (status !== gl.FRAMEBUFFER_COMPLETE) {
-        testTarget.dispose()
-        texType = THREE.UnsignedByteType
-        testTarget = new THREE.WebGLRenderTarget(w, h, {
-          type: texType,
-          format: THREE.RGBAFormat,
-          minFilter: THREE.LinearFilter,
-          magFilter: THREE.LinearFilter,
-          depthBuffer: true,
-          stencilBuffer: false,
-        })
-      }
-    }
-
-    this.sceneTarget = testTarget
     const bloomOpts: THREE.RenderTargetOptions = {
       type: texType,
       format: THREE.RGBAFormat,
@@ -80,17 +66,16 @@ export class MangaPostPass {
       magFilter: THREE.LinearFilter,
       depthBuffer: false,
       stencilBuffer: false,
+      generateMipmaps: false,
     }
     this.bloomA = new THREE.WebGLRenderTarget(this.bloomW, this.bloomH, bloomOpts)
     this.bloomB = new THREE.WebGLRenderTarget(this.bloomW, this.bloomH, bloomOpts)
 
-    this.postScene = new THREE.Scene()
-    this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-    this.quadGeo = createFullscreenTriangle()
+    this.triGeo = createFullscreenTriangle()
 
     this.brightMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      vertexShader: POST_FULLSCREEN_VERT,
+      vertexShader: OBSIDIAN_POST_VERT,
       fragmentShader: BRIGHT_EXTRACT_FRAG,
       depthTest: false,
       depthWrite: false,
@@ -101,7 +86,7 @@ export class MangaPostPass {
 
     this.blurMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      vertexShader: POST_FULLSCREEN_VERT,
+      vertexShader: OBSIDIAN_POST_VERT,
       fragmentShader: BLUR_FRAG,
       depthTest: false,
       depthWrite: false,
@@ -114,27 +99,43 @@ export class MangaPostPass {
 
     this.compositeMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      vertexShader: POST_FULLSCREEN_VERT,
-      fragmentShader: MANGA_COMPOSITE_FRAG,
+      vertexShader: OBSIDIAN_POST_VERT,
+      fragmentShader: OBSIDIAN_COMPOSITE_FRAG,
       depthTest: false,
       depthWrite: false,
       uniforms: {
         uSceneTex: { value: this.sceneTarget.texture },
         uBloomTex: { value: this.bloomA.texture },
+        uFluidVel: { value: fluidVelTex },
+        uFluidDye: { value: fluidDyeTex },
         uResolution: { value: new THREE.Vector2(w, h) },
         uTime: { value: 0 },
         uVelocity: { value: 0 },
         uSlashPulse: { value: 0 },
-        uSlashAngle: { value: 0.72 },
+        uSlashAngle: { value: 0.7 },
+        uSlashStart: { value: new THREE.Vector2(-0.78, -0.66) },
+        uSlashEnd: { value: new THREE.Vector2(0.78, 0.66) },
         uDomainPulse: { value: 0 },
         uInvertFlash: { value: 0 },
+        uSeamPulse: { value: 0 },
+        uFluidSignedMode: { value: fluidSignedMode },
         uMode: { value: 0 },
       },
     })
 
-    this.quadMesh = new THREE.Mesh(this.quadGeo, this.compositeMat)
-    this.quadMesh.frustumCulled = false
-    this.postScene.add(this.quadMesh)
+    this.triMesh = new THREE.Mesh(this.triGeo, this.compositeMat)
+    this.triMesh.frustumCulled = false
+    this.postScene.add(this.triMesh)
+  }
+
+  prewarm(renderer: THREE.WebGLRenderer, scratchTarget: THREE.WebGLRenderTarget): void {
+    const mats = [this.brightMat, this.blurMat, this.compositeMat]
+    for (let i = 0; i < mats.length; i++) {
+      this.triMesh.material = mats[i]!
+      renderer.setRenderTarget(scratchTarget)
+      renderer.render(this.postScene, this.postCamera)
+    }
+    renderer.setRenderTarget(null)
   }
 
   resize(widthPx: number, heightPx: number): void {
@@ -156,15 +157,22 @@ export class MangaPostPass {
     velocity: number,
     slashPulse: number,
     slashAngle: number,
+    slashStartX: number,
+    slashStartY: number,
+    slashEndX: number,
+    slashEndY: number,
     domainPulse: number,
     invertFlash: number,
+    seamPulse: number,
+    fluidVelTex: THREE.Texture,
+    fluidDyeTex: THREE.Texture,
     mode: VisualMode,
   ): void {
-    this.quadMesh.material = this.brightMat
+    this.triMesh.material = this.brightMat
     renderer.setRenderTarget(this.bloomA)
     renderer.render(this.postScene, this.postCamera)
 
-    this.quadMesh.material = this.blurMat
+    this.triMesh.material = this.blurMat
     this.blurMat.uniforms.uTex!.value = this.bloomA.texture
     ;(this.blurMat.uniforms.uDir!.value as THREE.Vector2).set(1, 0)
     renderer.setRenderTarget(this.bloomB)
@@ -175,14 +183,19 @@ export class MangaPostPass {
     renderer.setRenderTarget(this.bloomA)
     renderer.render(this.postScene, this.postCamera)
 
-    this.quadMesh.material = this.compositeMat
+    this.triMesh.material = this.compositeMat
     const u = this.compositeMat.uniforms
+    u.uFluidVel!.value = fluidVelTex
+    u.uFluidDye!.value = fluidDyeTex
     u.uTime!.value = timeSec
     u.uVelocity!.value = velocity
     u.uSlashPulse!.value = slashPulse
     u.uSlashAngle!.value = slashAngle
+    ;(u.uSlashStart!.value as THREE.Vector2).set(slashStartX, slashStartY)
+    ;(u.uSlashEnd!.value as THREE.Vector2).set(slashEndX, slashEndY)
     u.uDomainPulse!.value = domainPulse
     u.uInvertFlash!.value = invertFlash
+    u.uSeamPulse!.value = seamPulse
     u.uMode!.value = mode === 'ink' ? 0 : mode === 'manga' ? 1 : 2
 
     renderer.setRenderTarget(null)
@@ -193,7 +206,7 @@ export class MangaPostPass {
     this.sceneTarget.dispose()
     this.bloomA.dispose()
     this.bloomB.dispose()
-    this.quadGeo.dispose()
+    this.triGeo.dispose()
     this.brightMat.dispose()
     this.blurMat.dispose()
     this.compositeMat.dispose()

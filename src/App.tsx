@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArchiveDossier } from './components/ArchiveDossier'
 import { ChapterOverlays } from './components/ChapterOverlays'
-import { MangaChrome } from './components/MangaChrome'
-import { MangaStage } from './components/MangaStage'
+import { EditorialChrome } from './components/EditorialChrome'
 import { Preloader } from './components/Preloader'
+import { WorldStage } from './components/WorldStage'
 import { COPY } from './content/copy'
 import type { Lang } from './content/copy'
 import { createScrollController } from './engine/scroll'
 import type { ScrollController } from './engine/scroll'
-import { triggerDomainExpansion, worldState } from './engine/store'
+import { resetDomainForReplay, triggerDomainExpansion, worldState } from './engine/store'
 import type { ArchiveIndex, ChapterIndex, VisualMode } from './engine/store'
+
+const CHAPTER_JUMP = [0, 0.32, 0.49, 0.85, 0.98] as const
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
@@ -22,11 +24,13 @@ export function App() {
   const [domainExpanded, setDomainExpanded] = useState(false)
   const [finaleActive, setFinaleActive] = useState(false)
   const [matterLaunched, setMatterLaunched] = useState(false)
+  const [aimLock, setAimLock] = useState(false)
 
   const scrollRef = useRef<ScrollController | null>(null)
   const copy = COPY[lang]
 
   useEffect(() => {
+    worldState.lang = lang
     document.documentElement.lang = lang
     document.title = COPY[lang].title
   }, [lang])
@@ -45,9 +49,10 @@ export function App() {
     }
   }, [])
 
+  // Pause Lenis scrolling when solid dossier is open OR user holds Act IV central RK2 aim lock
   useEffect(() => {
-    scrollRef.current?.setPaused(inspectedArchive >= 0)
-  }, [inspectedArchive])
+    scrollRef.current?.setPaused(inspectedArchive >= 0 || aimLock)
+  }, [inspectedArchive, aimLock])
 
   const handleLoadProgress = useCallback((p: number) => {
     setLoadProgress(p)
@@ -70,6 +75,7 @@ export function App() {
   const handleCloseDossier = useCallback(() => {
     worldState.inspectedArchive = -1
     setInspectedArchive(-1)
+    scrollRef.current?.setPaused(false)
   }, [])
 
   const handleExpandDomain = useCallback(() => {
@@ -83,13 +89,36 @@ export function App() {
   const handleJumpChapter = useCallback((progress: number) => {
     worldState.inspectedArchive = -1
     setInspectedArchive(-1)
+    setAimLock(false)
+    worldState.aimLock = false
+    scrollRef.current?.setPaused(false)
+    if (progress <= 0.01) {
+      resetDomainForReplay()
+    }
     scrollRef.current?.scrollToProgress(progress)
   }, [])
+
+  // Keyboard shortcuts 1..5 for accessible chapter jump
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const idx = Number(e.key) - 1
+      if (idx >= 0 && idx < CHAPTER_JUMP.length) {
+        handleJumpChapter(CHAPTER_JUMP[idx] ?? 0)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [handleJumpChapter])
 
   const handleSlash = useCallback(() => {}, [])
 
   const handleMatterLaunch = useCallback(() => {
     setMatterLaunched(true)
+  }, [])
+
+  const handleAimLockChange = useCallback((locked: boolean) => {
+    setAimLock(locked)
   }, [])
 
   const inspectedSpec =
@@ -103,17 +132,22 @@ export function App() {
         {copy.skip}
       </a>
 
-      <MangaStage
+      <WorldStage
+        lang={lang}
+        copy={copy}
+        activeChapter={activeChapter}
+        visualMode={visualMode}
         onLoadProgress={handleLoadProgress}
         onReady={handleReady}
         onSelectArchive={handleSelectArchive}
         onSlash={handleSlash}
         onMatterLaunch={handleMatterLaunch}
+        onAimLockChange={handleAimLockChange}
       />
 
       <Preloader ready={ready} progress={loadProgress} copy={copy.preloader} />
 
-      <MangaChrome
+      <EditorialChrome
         lang={lang}
         visualMode={visualMode}
         activeChapter={activeChapter}
@@ -132,6 +166,7 @@ export function App() {
         domainExpanded={domainExpanded}
         finaleActive={finaleActive}
         matterLaunched={matterLaunched}
+        aimLock={aimLock}
         onInspectArchive={(idx) => handleSelectArchive(idx)}
         onExpandDomain={handleExpandDomain}
         onReturnTop={() => handleJumpChapter(0)}

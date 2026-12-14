@@ -9,8 +9,13 @@ export class BlackHoleSingularity {
   private readonly material: THREE.RawShaderMaterial
   private currentFade = 0
 
-  constructor(isMobile: boolean) {
-    this.geometry = new THREE.PlaneGeometry(54, 54, 1, 1)
+  constructor(
+    isMobile: boolean,
+    fluidDyeTex: THREE.Texture,
+    fluidVelTex: THREE.Texture,
+    fluidSignedMode: number,
+  ) {
+    this.geometry = new THREE.PlaneGeometry(56, 56, 1, 1)
     this.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: BLACK_HOLE_VERT,
@@ -21,10 +26,13 @@ export class BlackHoleSingularity {
       uniforms: {
         uCamPos: { value: new THREE.Vector3() },
         uHoleCenter: { value: BLACK_HOLE_CENTER },
+        uFluidDye: { value: fluidDyeTex },
+        uFluidVel: { value: fluidVelTex },
         uTime: { value: 0 },
         uOpacity: { value: 0 },
         uTilt: { value: new THREE.Vector2() },
-        uMaxSteps: { value: isMobile ? 64 : 92 },
+        uFluidSignedMode: { value: fluidSignedMode },
+        uMaxSteps: { value: isMobile ? 52 : 84 },
       },
     })
 
@@ -37,6 +45,8 @@ export class BlackHoleSingularity {
 
   update(
     camera: THREE.PerspectiveCamera,
+    fluidDyeTex: THREE.Texture,
+    fluidVelTex: THREE.Texture,
     timeSec: number,
     scroll: number,
     domainTriggered: boolean,
@@ -44,9 +54,9 @@ export class BlackHoleSingularity {
     pointerY: number,
     dtSec: number,
   ): void {
-    const zoneVisibility = Math.max(0, Math.min(1, (scroll - 0.65) / 0.08))
-    const targetFade = domainTriggered ? zoneVisibility : zoneVisibility * 0.22
-    const damp = 1 - Math.pow(1 - 0.14, dtSec * 60)
+    const zoneVisibility = Math.max(0, Math.min(1, (scroll - 0.64) / 0.10))
+    const targetFade = domainTriggered ? zoneVisibility : zoneVisibility * 0.34
+    const damp = 1 - Math.pow(1 - 0.14, Math.min(dtSec, 0.05) * 60)
     this.currentFade += (targetFade - this.currentFade) * damp
 
     this.mesh.visible = this.currentFade > 0.005
@@ -56,6 +66,8 @@ export class BlackHoleSingularity {
 
     const u = this.material.uniforms
     ;(u.uCamPos!.value as THREE.Vector3).copy(camera.position)
+    u.uFluidDye!.value = fluidDyeTex
+    u.uFluidVel!.value = fluidVelTex
     u.uTime!.value = timeSec
     u.uOpacity!.value = this.currentFade
     ;(u.uTilt!.value as THREE.Vector2).set(pointerX, pointerY)

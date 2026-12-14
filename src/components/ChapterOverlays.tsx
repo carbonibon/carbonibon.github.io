@@ -1,5 +1,7 @@
+import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
 import type { MangaCopy } from '../content/copy'
+import { worldState } from '../engine/store'
 import type { ArchiveIndex, ChapterIndex } from '../engine/store'
 
 interface ChapterOverlaysProps {
@@ -10,6 +12,7 @@ interface ChapterOverlaysProps {
   domainExpanded: boolean
   finaleActive: boolean
   matterLaunched: boolean
+  aimLock: boolean
   onInspectArchive: (index: 0 | 1 | 2) => void
   onExpandDomain: () => void
   onReturnTop: () => void
@@ -23,12 +26,14 @@ export function ChapterOverlays({
   domainExpanded,
   finaleActive,
   matterLaunched,
+  aimLock,
   onInspectArchive,
   onExpandDomain,
   onReturnTop,
 }: ChapterOverlaysProps) {
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
+  const stageRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -37,6 +42,29 @@ export function ChapterOverlays({
       }
     }
   }, [])
+
+  // GSAP reveal choreographed inside scoped gsap.context (never stalls mid-clip on rapid scroll)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || worldState.reducedMotion) return
+    const ctx = gsap.context(() => {
+      const targets = el.querySelectorAll('.chapter-layer.is-visible [data-reveal]')
+      if (targets.length === 0) return
+      gsap.fromTo(
+        targets,
+        { y: 12 },
+        {
+          y: 0,
+          duration: 0.42,
+          stagger: 0.04,
+          ease: 'power3.out',
+          overwrite: 'auto',
+          clearProps: 'transform',
+        },
+      )
+    }, stageRef)
+    return () => ctx.revert()
+  }, [activeChapter, focusedArchive, finaleActive, domainExpanded, inspectedArchive])
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText('carbonibon')
@@ -60,47 +88,60 @@ export function ChapterOverlays({
   const showCh5 = finaleActive && !hideOverlays
 
   return (
-    <main id="main-content" className="chapter-stage">
-      {/* CH.01 LIVING MANGA COVER */}
+    <main ref={stageRef} id="main-content" className="chapter-stage">
+      {/* ACT 01: THE INKWELL */}
       <section className={`chapter-layer ch1 ${showCh1 ? 'is-visible' : ''}`} aria-hidden={!showCh1}>
         <div className="ch1__row">
           <div>
-            <div className="ch1__stamps">
+            <div className="ch1__stamps" data-reveal>
               <span className="ch1__stamp">{copy.ch1.stamp}</span>
               <span className="ch1__jp">{copy.ch1.jpStamp}</span>
             </div>
-            <h1 className="ch1__title">{copy.ch1.title}</h1>
-            <p className="ch1__sub">{copy.ch1.sub}</p>
+            <h1 className="ch1__title" data-reveal>
+              {copy.ch1.title}
+            </h1>
+            <p className="ch1__sub" data-reveal>
+              {copy.ch1.sub}
+            </p>
           </div>
-          <div className="ch1__cue">
+          <div className="ch1__cue" data-reveal>
             <span>{copy.ch1.cue}</span>
             <span className="ch1__cue-bar" />
           </div>
         </div>
       </section>
 
-      {/* CH.02 36-SHARD SHATTERED SPREAD */}
+      {/* ACT 02: FRACTURE ENGINE (3D KineticTypography carries display title above core) */}
       <section className={`chapter-layer ch2 ${showCh2 ? 'is-visible' : ''}`} aria-hidden={!showCh2}>
-        <span className="ch2__tag">{copy.ch2.chapterTag}</span>
-        <h2 className="ch2__title">{copy.ch2.title}</h2>
-        <p className="ch2__line">{copy.ch2.line}</p>
-        <span className="ch2__hint">{copy.ch2.hint}</span>
+        <span className="ch2__tag" data-reveal>
+          {copy.ch2.chapterTag}
+        </span>
+        <p className="ch2__line" data-reveal>
+          {copy.ch2.line}
+        </p>
+        <span className="ch2__hint" data-reveal>
+          {copy.ch2.hint}
+        </span>
       </section>
 
-      {/* CH.03 ARCHIVE PANELS */}
+      {/* ACT 03: FRAMELESS OBELISK ARCHIVE (ZERO BOXED .ch3__caption) */}
       <section className={`chapter-layer ch3 ${showCh3 ? 'is-visible' : ''}`} aria-hidden={!showCh3}>
         {activeSpec && (
           <div
-            className={`ch3__caption ${
-              activeSpec.index === 1 ? 'ch3__caption--left' : 'ch3__caption--right'
+            className={`ch3__editorial ${
+              activeSpec.index === 1 ? 'ch3__editorial--left' : 'ch3__editorial--right'
             }`}
           >
-            <span className="ch3__code">
-              {activeSpec.code} / {copy.ch3.hint}
+            <span className="ch3__code" data-reveal>
+              {activeSpec.code} // {copy.ch3.hint}
             </span>
-            <h2 className="ch3__title">{activeSpec.title}</h2>
-            <p className="ch3__sub">{activeSpec.subtitle}</p>
-            <div className="ch3__actions">
+            <h2 className="ch3__title" data-reveal>
+              {activeSpec.title}
+            </h2>
+            <p className="ch3__sub" data-reveal>
+              {activeSpec.subtitle}
+            </p>
+            <div className="ch3__actions" data-reveal>
               <button
                 type="button"
                 className="manga-btn manga-btn--solid"
@@ -123,12 +164,18 @@ export function ChapterOverlays({
         )}
       </section>
 
-      {/* CH.04 DOMAIN EXPANSION & PLAYABLE BLACK HOLE SANDBOX */}
+      {/* ACT 04: DOMAIN EXPANSION & RK2 SLINGSHOT */}
       <section className={`chapter-layer ${showCh4 ? 'is-visible' : ''}`} aria-hidden={!showCh4}>
         <div className={`ch4-mudra ${domainExpanded ? 'is-hidden' : ''}`}>
-          <span className="ch2__tag">{copy.ch4.chapterTag}</span>
-          <h2 className="ch4-mudra__title">{copy.ch4.title}</h2>
-          <p className="ch4-mudra__sub">{copy.ch4.sub}</p>
+          <span className="ch2__tag" data-reveal>
+            {copy.ch4.chapterTag}
+          </span>
+          <h2 className="ch4-mudra__title" data-reveal>
+            {copy.ch4.title}
+          </h2>
+          <p className="ch4-mudra__sub" data-reveal>
+            {copy.ch4.sub}
+          </p>
           <button
             type="button"
             className="manga-btn manga-btn--solid"
@@ -139,20 +186,27 @@ export function ChapterOverlays({
         </div>
 
         {domainExpanded && (
-          <p className={`ch4__whisper ${matterLaunched ? 'is-dim' : ''}`}>
-            {copy.ch4.whisper}
-          </p>
+          <>
+            <div className={`ch4__reticle ${aimLock ? 'is-locked' : ''}`} aria-hidden="true" />
+            <p className={`ch4__whisper ${matterLaunched ? 'is-dim' : ''}`} data-reveal>
+              {copy.ch4.whisper}
+            </p>
+          </>
         )}
       </section>
 
-      {/* CH.05 ECLIPSE FINALE */}
+      {/* ACT 05: ECLIPSE MONOLITH */}
       <section className={`chapter-layer ch5 ${showCh5 ? 'is-visible' : ''}`} aria-hidden={!showCh5}>
         <div className="ch5__inner">
           <div>
-            <p className="ch5__stamp">{copy.ch5.stamp}</p>
-            <h2 className="ch5__title">{copy.ch5.title}</h2>
+            <p className="ch5__stamp" data-reveal>
+              {copy.ch5.stamp}
+            </p>
+            <h2 className="ch5__title" data-reveal>
+              {copy.ch5.title}
+            </h2>
           </div>
-          <div className="ch5__actions">
+          <div className="ch5__actions" data-reveal>
             <a
               className="manga-btn manga-btn--solid"
               href="https://github.com/carbonibon"

@@ -1,3 +1,5 @@
+import { WORLD_COMMON_GLSL } from './worldCommon.glsl'
+
 export const BLACK_HOLE_VERT = /* glsl */ `precision highp float;
 
 in vec3 position;
@@ -9,12 +11,15 @@ uniform mat4 projectionMatrix;
 
 out vec3 vWorldPos;
 out vec2 vUv;
+out vec2 vClipUv;
 
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorldPos = world.xyz;
   vUv = uv;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vec4 clip = projectionMatrix * viewMatrix * world;
+  vClipUv = clip.xy / max(clip.w, 1e-4) * 0.5 + 0.5;
+  gl_Position = clip;
 }
 `
 
@@ -22,47 +27,35 @@ export const BLACK_HOLE_FRAG = /* glsl */ `precision highp float;
 
 in vec3 vWorldPos;
 in vec2 vUv;
+in vec2 vClipUv;
 
 out vec4 fragColor;
 
 uniform vec3 uCamPos;
 uniform vec3 uHoleCenter;
+uniform sampler2D uFluidDye;
+uniform sampler2D uFluidVel;
 uniform float uTime;
 uniform float uOpacity;
 uniform vec2 uTilt;
+uniform float uFluidSignedMode;
 uniform int uMaxSteps;
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 41.3);
-  return fract(p.x * p.y);
-}
+${WORLD_COMMON_GLSL}
 
-float valueNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
+vec2 decodeVel(vec2 raw) {
+  return mix(raw, (raw * 2.0 - 1.0) * 4.0, uFluidSignedMode);
 }
 
 float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   for (int i = 0; i < 4; i++) {
-    v += a * valueNoise(p);
+    v += a * vnoise(p);
     p *= 2.07;
     a *= 0.5;
   }
   return v;
-}
-
-mat2 rot2(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
 }
 
 vec3 toLocal(vec3 v) {
@@ -71,7 +64,7 @@ vec3 toLocal(vec3 v) {
   return v;
 }
 
-// 100% seamless Cartesian Keplerian shear (zero atan branch cut seam)
+// 100% seamless Cartesian Keplerian accretion shear + relativistic Doppler beaming
 float sampleDisk(vec3 pt, vec3 rayDir, float Rs) {
   float r = length(pt.xz);
   float innerR = Rs * 1.48;
@@ -93,21 +86,19 @@ float sampleDisk(vec3 pt, vec3 rayDir, float Rs) {
   vec2 pA = rot2(-omega * offA * 0.42 - radialNorm * 1.65) * pt.xz;
   vec2 pB = rot2(-omega * offB * 0.42 - radialNorm * 1.65) * pt.xz;
 
-  float streakA = fbm(pA * 0.55 + vec2(radialNorm * 3.0, -uTime * 0.14));
-  float streakB = fbm(pB * 0.55 + vec2(radialNorm * 3.0, -uTime * 0.14));
+  float streakA = fbm(pA * 0.68 + vec2(radialNorm * 4.5, -uTime * 0.16));
+  float streakB = fbm(pB * 0.68 + vec2(radialNorm * 4.5, -uTime * 0.16));
   float filaments = mix(streakA, streakB, wB);
-  float rings = 0.58 + 0.42 * sin(radialNorm * 38.0 - filaments * 4.2 - uTime * 0.85);
+  float fineShear = fbm(pA * 1.85 - vec2(radialNorm * 8.0, uTime * 0.25));
+  float density = envelope * (0.24 + 0.92 * pow(filaments, 1.45) * (0.65 + 0.55 * fineShear));
 
-  float density = envelope * (0.38 + 1.42 * pow(filaments, 1.3)) * rings;
-
-  // Relativistic Doppler beaming
   float beta = clamp(sqrt(Rs / (2.0 * max(r, Rs * 1.1))) * 0.86, 0.0, 0.64);
   vec3 tangent = normalize(vec3(-pt.z, 0.0, pt.x) + vec3(1e-5));
   float cosTheta = dot(tangent, -rayDir);
-  float doppler = 1.0 / max(1.0 - beta * cosTheta, 0.35);
-  float beaming = clamp(pow(doppler, 2.3), 0.24, 2.85);
+  float doppler = 1.0 / max(1.0 - beta * cosTheta, 0.38);
+  float beaming = clamp(pow(doppler, 2.0), 0.28, 2.15);
 
-  return density * beaming * (1.0 + (1.0 - radialNorm) * 0.8);
+  return density * beaming * (0.75 + (1.0 - radialNorm) * 0.65);
 }
 
 void main() {
@@ -129,10 +120,7 @@ void main() {
     float c = dot(pos, pos) - rStart * rStart;
     if (c > 0.0) {
       float disc = bDot * bDot - c;
-      if (disc <= 0.0) {
-        fragColor = vec4(0.0);
-        return;
-      }
+      if (disc <= 0.0) discard;
       pos += dir * (-bDot - sqrt(disc));
     }
   }
@@ -142,7 +130,7 @@ void main() {
   float minRadius = 100.0;
   bool absorbed = false;
 
-  for (int i = 0; i < 96; i++) {
+  for (int i = 0; i < 88; i++) {
     if (i >= uMaxSteps) break;
 
     float r = length(pos);
@@ -161,9 +149,7 @@ void main() {
     float r2 = max(r * r, 0.05);
     vec3 acc = -1.5 * Rs * 0.5 * h2 * pos / (r2 * r2 * r);
 
-    // Smooth adaptive geodesic step; linear crossing interpolation below handles equatorial disk cleanly
-    float stepLen = clamp(r * 0.135, 0.12, 1.05);
-
+    float stepLen = clamp(r * 0.138, 0.12, 1.05);
     vec3 prevPos = pos;
     dir = normalize(dir + acc * stepLen);
     pos += dir * stepLen;
@@ -173,21 +159,29 @@ void main() {
       vec3 hitPt = mix(prevPos, pos, frac);
       float diskEmit = sampleDisk(hitPt, dir, Rs);
       if (diskEmit > 0.001) {
-        accumLum += transmittance * diskEmit * 0.92;
+        accumLum += transmittance * diskEmit * 0.94;
         transmittance *= exp(-diskEmit * 0.44);
       }
     }
   }
 
-  // Strictly outside the pitch-black Event Horizon shadow (!absorbed):
-  // Einstein photon ring + soft relativistic corona
   float escapeMask = absorbed ? 0.0 : 1.0;
-  float photonRing = escapeMask * exp(-abs(minRadius - Rs * 1.18) * 5.0) * 1.68;
-  float coronaGlow = escapeMask * exp(-max(minRadius - Rs, 0.0) * 0.85) * 0.44;
+  float photonRing = escapeMask * exp(-abs(minRadius - Rs * 1.18) * 5.0) * 1.72;
+  float coronaGlow = escapeMask * exp(-max(minRadius - Rs, 0.0) * 0.85) * 0.46;
 
-  float finalLum = accumLum + photonRing + coronaGlow;
-  float alpha = clamp((absorbed ? 1.0 : smoothstep(0.015, 0.28, finalLum)) * edgeFeather * uOpacity, 0.0, 1.0);
+  // Live gravitational lensing of uFluidDye ink vortices around photon ring
+  vec2 screenUv = clamp(vClipUv, 0.002, 0.998);
+  vec2 radialOffset = vUv - 0.5;
+  float bendStrength = escapeMask * exp(-max(minRadius - Rs * 1.06, 0.0) * 0.55) * 0.24;
+  vec2 vel = decodeVel(texture(uFluidVel, screenUv).xy);
+  vec2 lensedUv = clamp(screenUv + radialOffset * bendStrength - vel * 0.015, 0.005, 0.995);
+  float lensedDye = texture(uFluidDye, lensedUv).r * escapeMask * smoothstep(0.06, 0.52, bendStrength * 3.2);
 
-  fragColor = vec4(vec3(finalLum) * uOpacity * edgeFeather, alpha);
+  float finalLum = accumLum + photonRing + coronaGlow + lensedDye * 0.65;
+  vec3 finalCol = absorbed ? vec3(0.014, 0.015, 0.020) : vec3(finalLum);
+  float alpha = clamp((absorbed ? 1.0 : smoothstep(0.012, 0.26, finalLum)) * edgeFeather * uOpacity, 0.0, 1.0);
+
+  // Strictly non-premultiplied RGBA output (fixes v3 outline darkening)
+  fragColor = nonPremult(finalCol, alpha);
 }
 `

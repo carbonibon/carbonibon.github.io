@@ -1,7 +1,7 @@
 import type { Lang, MangaCopy } from '../content/copy'
 import type { ChapterIndex, VisualMode } from '../engine/store'
 
-interface MangaChromeProps {
+interface EditorialChromeProps {
   lang: Lang
   visualMode: VisualMode
   activeChapter: ChapterIndex
@@ -12,9 +12,9 @@ interface MangaChromeProps {
   onJumpChapter: (progress: number) => void
 }
 
-const CHAPTER_ANCHORS = [0, 0.28, 0.47, 0.75, 0.98] as const
+const CHAPTER_ANCHORS = [0, 0.32, 0.49, 0.85, 0.98] as const
 
-export function MangaChrome({
+export function EditorialChrome({
   lang,
   visualMode,
   activeChapter,
@@ -23,7 +23,7 @@ export function MangaChrome({
   onChangeLang,
   onChangeMode,
   onJumpChapter,
-}: MangaChromeProps) {
+}: EditorialChromeProps) {
   return (
     <header className="chrome" aria-label="Site controls">
       <div className="chrome__bar">

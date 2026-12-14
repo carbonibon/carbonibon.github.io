@@ -1,4 +1,4 @@
-.manga-stage {
+.world-stage {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -6,16 +6,28 @@
   overflow: hidden;
 }
 
-.manga-stage canvas {
+.world-stage canvas {
   display: block;
   width: 100%;
   height: 100%;
   touch-action: pan-y;
 }
 
+.GLA11y {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .scroll-track {
   position: relative;
-  height: 760vh;
+  height: 820vh;
   z-index: 1;
   pointer-events: none;
 }
@@ -31,13 +43,13 @@
   padding: clamp(1.4rem, 4vw, 3rem);
   background-color: var(--void);
   color: var(--paper);
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .preloader.is-done {
   opacity: 0;
-  transform: scale(1.02);
+  transform: scale(1.015);
   pointer-events: none;
 }
 
@@ -73,10 +85,10 @@
   width: 100%;
   background: var(--paper);
   transform-origin: left center;
-  transition: transform 0.25s ease-out;
+  transition: transform 0.22s ease-out;
 }
 
-/* Minimal Seinen Top Bar & Right Spine */
+/* Minimal Monochrome Editorial Bar & Spine */
 .chrome {
   position: fixed;
   inset: 0;
@@ -118,9 +130,9 @@
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.16em;
-  color: var(--void);
-  background: var(--paper);
-  padding: 0.18rem 0.42rem;
+  color: var(--silver);
+  border-left: 1px solid var(--rule-strong);
+  padding-left: 0.65rem;
   font-weight: 500;
 }
 
@@ -230,7 +242,7 @@
   width: 20px;
 }
 
-/* Chapter Overlays */
+/* Frameless Chapter Overlays */
 .chapter-stage {
   position: fixed;
   inset: 0;
@@ -244,9 +256,9 @@
   padding: calc(4.8rem + env(safe-area-inset-top, 0px)) var(--gutter)
     calc(2rem + env(safe-area-inset-bottom, 0px));
   opacity: 0;
-  transform: translate3d(0, 12px, 0);
-  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 10px, 0);
+  transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
 }
 
@@ -255,7 +267,7 @@
   transform: translate3d(0, 0, 0);
 }
 
-/* Sharp Manga Buttons (zero blur, crisp offset ink block) */
+/* Crisp Editorial Action Buttons (zero blur, solid obsidian ink) */
 .manga-btn {
   display: inline-flex;
   align-items: center;
@@ -291,7 +303,7 @@
   background-color: #ffffff;
 }
 
-/* CH.01 COVER */
+/* ACT 01 INKWELL */
 .ch1 {
   display: flex;
   flex-direction: column;
@@ -299,7 +311,7 @@
   background: linear-gradient(
     to top,
     rgba(4, 4, 5, 0.88) 0%,
-    rgba(4, 4, 5, 0.35) 26%,
+    rgba(4, 4, 5, 0.32) 26%,
     rgba(4, 4, 5, 0) 52%
   );
 }
@@ -322,7 +334,7 @@
   font-family: var(--font-mono);
   font-size: 0.68rem;
   letter-spacing: 0.2em;
-  padding: 0.2rem 0.5rem;
+  padding: 0.18rem 0.48rem;
   border: 1px solid var(--paper);
   background: var(--void);
   color: var(--paper);
@@ -331,14 +343,14 @@
 .ch1__jp {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  letter-spacing: 0.25em;
+  letter-spacing: 0.22em;
   color: var(--silver);
 }
 
 .ch1__title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(3.6rem, 11.5vw, 9.6rem);
+  font-size: clamp(3.6rem, 11.2vw, 9.2rem);
   letter-spacing: -0.03em;
   line-height: 0.84;
   text-transform: uppercase;
@@ -376,7 +388,7 @@
   background: linear-gradient(180deg, var(--paper) 0%, transparent 100%);
 }
 
-/* CH.02 SHATTERED SPREAD (Bottom third keeps center fracture spread completely clear) */
+/* ACT 02 FRACTURE ENGINE */
 .ch2 {
   display: flex;
   flex-direction: column;
@@ -386,7 +398,7 @@
   background: linear-gradient(
     to top,
     rgba(4, 4, 5, 0.86) 0%,
-    rgba(4, 4, 5, 0.28) 28%,
+    rgba(4, 4, 5, 0.26) 28%,
     rgba(4, 4, 5, 0) 55%
   );
 }
@@ -416,7 +428,7 @@
   font-size: clamp(0.72rem, 1vw, 0.86rem);
   letter-spacing: 0.08em;
   color: var(--paper);
-  max-width: 52ch;
+  max-width: 54ch;
   text-shadow: 0 2px 18px rgba(4, 4, 5, 0.98);
 }
 
@@ -428,34 +440,39 @@
   color: var(--silver);
 }
 
-/* CH.03 ARCHIVES */
+/* ACT 03 FRAMELESS OBELISK EDITORIAL (ZERO BOXED WRAPPER) */
 .ch3 {
   display: flex;
   align-items: center;
 }
 
-.ch3__caption {
-  max-width: 390px;
+.ch3__editorial {
+  max-width: 360px;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
   pointer-events: auto;
-  padding: 1.25rem 1.4rem;
-  border: 1.5px solid var(--paper);
-  background: var(--void);
-  box-shadow: 6px 6px 0 rgba(242, 241, 236, 0.16);
+  padding-block: 0.5rem;
 }
 
-.ch3__caption--right {
+.ch3__editorial--right {
   margin-left: auto;
+  margin-right: 0.6rem;
+  padding-right: 1.15rem;
+  border-right: 1.5px solid var(--paper);
   text-align: right;
   align-items: flex-end;
+  background: radial-gradient(circle at 100% 50%, rgba(4, 4, 5, 0.72) 0%, rgba(4, 4, 5, 0) 78%);
 }
 
-.ch3__caption--left {
+.ch3__editorial--left {
   margin-right: auto;
+  margin-left: clamp(0rem, 11vw, 11rem);
+  padding-left: 1.15rem;
+  border-left: 1.5px solid var(--paper);
   text-align: left;
   align-items: flex-start;
+  background: radial-gradient(circle at 0% 50%, rgba(4, 4, 5, 0.72) 0%, rgba(4, 4, 5, 0) 78%);
 }
 
 .ch3__code {
@@ -464,16 +481,18 @@
   letter-spacing: 0.2em;
   color: var(--silver);
   text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(4, 4, 5, 0.98);
 }
 
 .ch3__title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
-  letter-spacing: -0.02em;
-  line-height: 0.9;
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  letter-spacing: -0.025em;
+  line-height: 0.88;
   text-transform: uppercase;
   color: var(--paper);
+  text-shadow: 0 8px 34px rgba(4, 4, 5, 0.98);
 }
 
 .ch3__sub {
@@ -481,16 +500,17 @@
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   color: var(--silver);
+  text-shadow: 0 2px 14px rgba(4, 4, 5, 0.98);
 }
 
 .ch3__actions {
-  margin-top: 0.55rem;
+  margin-top: 0.6rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
 }
 
-/* CH.04 DOMAIN EXPANSION & GRAVITY SANDBOX */
+/* ACT 04 DOMAIN & RK2 AIM RETICLE */
 .ch4-mudra {
   position: absolute;
   inset: 0;
@@ -534,13 +554,51 @@
   color: var(--silver);
 }
 
+.ch4__reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px dashed rgba(242, 241, 236, 0.24);
+  pointer-events: none;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ch4__reticle::before,
+.ch4__reticle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(242, 241, 236, 0.42);
+  transform: translate(-50%, -50%);
+}
+
+.ch4__reticle::before {
+  width: 14px;
+  height: 1px;
+}
+
+.ch4__reticle::after {
+  width: 1px;
+  height: 14px;
+}
+
+.ch4__reticle.is-locked {
+  transform: translate(-50%, -50%) scale(1.28);
+  border-color: rgba(242, 241, 236, 0.78);
+}
+
 .ch4__whisper {
   position: absolute;
   left: var(--gutter);
   bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   color: var(--silver);
   text-transform: uppercase;
   text-shadow: 0 2px 14px rgba(4, 4, 5, 0.98);
@@ -548,10 +606,10 @@
 }
 
 .ch4__whisper.is-dim {
-  opacity: 0.35;
+  opacity: 0.42;
 }
 
-/* CH.05 FINALE */
+/* ACT 05 ECLIPSE */
 .ch5 {
   display: flex;
   align-items: flex-end;
@@ -592,7 +650,7 @@
   pointer-events: auto;
 }
 
-/* Solid Obsidian Dossier Drawer (0 blur) */
+/* Solid #070709 Obsidian Dossier Drawer (0 backdrop-filter) */
 .dossier {
   position: fixed;
   top: 0;
@@ -758,21 +816,29 @@
 
   .ch3 {
     align-items: flex-end;
-    padding-bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(1.35rem + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(
+      to top,
+      rgba(4, 4, 5, 0.88) 0%,
+      rgba(4, 4, 5, 0.24) 28%,
+      rgba(4, 4, 5, 0) 52%
+    );
   }
 
-  .ch3__caption--right,
-  .ch3__caption--left {
+  .ch3__editorial--right,
+  .ch3__editorial--left {
     margin: 0;
     width: 100%;
     max-width: 100%;
+    border-right: none;
+    border-left: 1.5px solid var(--paper);
+    padding: 0 0 0 0.85rem;
     text-align: left;
     align-items: flex-start;
-    padding: 0.95rem 1.05rem;
   }
 
   .ch3__title {
-    font-size: 2rem;
+    font-size: 2.15rem;
   }
 
   .ch4__whisper {
