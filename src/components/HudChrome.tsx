@@ -105,6 +105,21 @@ export function HudChrome({
           </button>
         ))}
       </aside>
+
+      <nav className="mobile-dock" aria-label="Mobile quick navigation">
+        {copy.nav.acts.map((act, idx) => (
+          <button
+            key={act.id}
+            type="button"
+            className={`mobile-dock__btn ${activeAct === idx ? 'is-active' : ''}`}
+            onClick={() => onNavigate(`#${act.id}`)}
+            aria-current={activeAct === idx ? 'step' : undefined}
+          >
+            <span className="mobile-dock__code">{act.code}</span>
+            <span className="mobile-dock__label">{act.label}</span>
+          </button>
+        ))}
+      </nav>
     </>
   )
 }

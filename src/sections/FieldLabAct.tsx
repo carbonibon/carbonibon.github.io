@@ -1,5 +1,7 @@
+import { useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { AttractorId, CopyBundle, InkMode } from '../content/copy'
-import { triggerImpactPulse } from '../engine/store'
+import { engineState, triggerImpactPulse } from '../engine/store'
 
 interface FieldLabActProps {
   copy: CopyBundle['lab']
@@ -22,11 +24,48 @@ export function FieldLabAct({
 }: FieldLabActProps) {
   const activeSpec =
     copy.attractors.find((item) => item.id === attractor) ?? copy.attractors[0]!
+  const [dragging, setDragging] = useState(false)
+  const reticleRef = useRef<HTMLDivElement | null>(null)
+
+  const syncPadPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const nx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1
+    const ny = -((e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1)
+    engineState.pointerX = nx
+    engineState.pointerY = ny
+    engineState.pointerActive = 1
+
+    const pad = e.currentTarget.getBoundingClientRect()
+    if (reticleRef.current) {
+      const rx = e.clientX - pad.left
+      const ry = e.clientY - pad.top
+      reticleRef.current.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`
+    }
+  }
+
+  const handlePadDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    engineState.pointerPressed = 1
+    setDragging(true)
+    syncPadPointer(e)
+  }
+
+  const handlePadMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragging && e.pointerType === 'touch') return
+    syncPadPointer(e)
+  }
+
+  const handlePadUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    engineState.pointerPressed = 0
+    setDragging(false)
+  }
 
   return (
     <section id="act-lab" className="act-lab">
       <div className="container">
-        <div className="lab__top">
+        <div className="lab__top reveal-block">
           <p className="eyebrow">{copy.eyebrow}</p>
           <h2 className="section-heading">
             {copy.heading}
@@ -36,11 +75,30 @@ export function FieldLabAct({
         </div>
       </div>
 
-      {/* Intentional open negative space so the visitor can directly touch/drag the 3D manifold */}
-      <div className="lab__stage-window" aria-hidden="true" />
+      {/* Dedicated touch-safe gravity well pad: touch-action: none lets phone users drag GPU physics without accidental scroll */}
+      <div className="container">
+        <div
+          className={`lab__touch-pad ${dragging ? 'is-dragging' : ''}`}
+          role="application"
+          aria-label="Interactive GPU gravity field touch pad"
+          onPointerDown={handlePadDown}
+          onPointerMove={handlePadMove}
+          onPointerUp={handlePadUp}
+          onPointerCancel={handlePadUp}
+        >
+          <span className="lab__pad-corner lab__pad-corner--tl" aria-hidden="true" />
+          <span className="lab__pad-corner lab__pad-corner--tr" aria-hidden="true" />
+          <span className="lab__pad-corner lab__pad-corner--bl" aria-hidden="true" />
+          <span className="lab__pad-corner lab__pad-corner--br" aria-hidden="true" />
+          <span className="lab__pad-badge mono" aria-hidden="true">
+            {dragging ? 'GRAVITY WELL LOCKED' : 'TOUCH / DRAG FIELD'}
+          </span>
+          <div ref={reticleRef} className="lab__reticle" aria-hidden="true" />
+        </div>
+      </div>
 
       <div className="container">
-        <div className="lab__console">
+        <div className="lab__console reveal-block">
           <div>
             <p className="lab__group-label">{copy.attractorLabel}</p>
             <div className="lab__segmented" role="group" aria-label={copy.attractorLabel}>

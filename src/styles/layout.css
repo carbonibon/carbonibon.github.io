@@ -607,9 +607,84 @@
   max-width: 48ch;
 }
 
-.lab__stage-window {
-  min-height: clamp(14rem, 34vh, 24rem);
+.lab__touch-pad {
+  position: relative;
+  height: clamp(12.5rem, 32vh, 21rem);
+  border: 1px dashed rgba(244, 244, 240, 0.22);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: crosshair;
+  overflow: hidden;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.lab__touch-pad.is-dragging {
+  border-color: var(--ink);
+  border-style: solid;
+  background: rgba(244, 244, 240, 0.03);
+}
+
+.lab__pad-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--hairline-strong);
+  border-style: solid;
   pointer-events: none;
+}
+
+.lab__pad-corner--tl {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+}
+
+.lab__pad-corner--tr {
+  top: -1px;
+  right: -1px;
+  border-width: 1px 1px 0 0;
+}
+
+.lab__pad-corner--bl {
+  bottom: -1px;
+  left: -1px;
+  border-width: 0 0 1px 1px;
+}
+
+.lab__pad-corner--br {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 1px 1px 0;
+}
+
+.lab__pad-badge {
+  position: absolute;
+  bottom: 0.7rem;
+  right: 0.85rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.16em;
+  color: var(--silver);
+  background: rgba(5, 5, 6, 0.72);
+  padding: 0.24rem 0.5rem;
+  border: 1px solid var(--hairline);
+  pointer-events: none;
+}
+
+.lab__reticle {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.lab__touch-pad.is-dragging .lab__reticle {
+  opacity: 0.9;
 }
 
 .lab__console {
@@ -715,8 +790,8 @@
 
 .lab__range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   background: var(--ink);
   border: 1px solid var(--void);
   border-radius: 1px;
@@ -724,8 +799,8 @@
 }
 
 .lab__range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   background: var(--ink);
   border: 1px solid var(--void);
   border-radius: 1px;
@@ -734,7 +809,7 @@
 
 /* ACT V — SIGNAL FINALE */
 .act-signal {
-  padding: clamp(6rem, 14vh, 10rem) 0 2.5rem;
+  padding: clamp(6rem, 14vh, 10rem) 0 calc(2.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .signal__card {
@@ -773,6 +848,11 @@
   text-transform: uppercase;
 }
 
+/* Mobile One-Thumb Bottom Dock (Hidden on Desktop) */
+.mobile-dock {
+  display: none;
+}
+
 /* Responsive Breakpoints (Phone-First Clarity) */
 @media (max-width: 960px) {
   .hud-nav,
@@ -793,11 +873,62 @@
     border-left: none;
     border-top: 1px solid var(--hairline);
   }
+
+  .mobile-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--hairline-strong);
+    background: rgba(5, 5, 6, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-dock__btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12rem;
+    padding: 0.56rem 0.2rem;
+    font-family: var(--font-mono);
+    color: var(--ash);
+    transition: color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .mobile-dock__code {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+  }
+
+  .mobile-dock__label {
+    font-size: 0.52rem;
+    letter-spacing: 0.08em;
+    opacity: 0.8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .mobile-dock__btn.is-active {
+    color: var(--void);
+    background: var(--ink);
+  }
+
+  .act-signal {
+    padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 640px) {
   .hud-top {
-    padding: 0.8rem var(--gutter);
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) var(--gutter) 0.75rem;
   }
 
   .hud-brand__sub,
@@ -815,6 +946,7 @@
   .hero__bottom {
     grid-template-columns: 1fr;
     gap: 1.25rem;
+    margin-bottom: 3.2rem;
   }
 
   .hero__cue {
@@ -829,7 +961,7 @@
     background: var(--ink);
   }
 
-  .lab__stage-window {
-    min-height: 11rem;
+  .lab__touch-pad {
+    height: 12rem;
   }
 }

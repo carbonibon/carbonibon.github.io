@@ -29,7 +29,10 @@
   - Handle `webglcontextlost` and `webglcontextrestored`.
   - Dispose every `BufferGeometry`, `Material`, `WebGLRenderTarget`, `Texture`, and `WebGLRenderer` on unmount.
 
-## 4. Verification Gate Before Marking Any Milestone Done
+## 4. Research-First Engineering Protocol
+- Before choosing a non-trivial technical or visual approach (shaders, scroll transitions, mobile touch ergonomics, typography choreography, deployment), inspect real production award-winning repositories and references first (e.g., `brunosimon/folio-2025`, `darkroomengineering/satus`, `DDW-X/lusion.co`, `craftzdog/craftzdog-homepage`) so decisions are grounded in proven visual & GPU craft rather than guesswork.
+
+## 5. Verification Gate Before Marking Any Milestone Done
 1. `npm run build` (`tsc -b && vite build`) passes with zero TypeScript or bundler errors.
 2. Chrome DevTools visual audit on both **Desktop (`1440x900`)** and **Mobile (`390x844`)** confirms:
    - Zero console errors and zero WebGL shader warnings.

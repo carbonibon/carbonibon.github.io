@@ -198,8 +198,16 @@ export class CarbonEngine {
   }
 
   private readonly handleResize = (): void => {
-    this.widthCss = Math.max(window.innerWidth, 1)
-    this.heightCss = Math.max(window.innerHeight, 1)
+    const nextW = Math.max(window.innerWidth, 1)
+    const nextH = Math.max(window.innerHeight, 1)
+
+    // Ignore minor mobile browser URL-bar height shifts while scrolling to prevent frame hitches
+    if (this.isMobile && nextW === this.widthCss && Math.abs(nextH - this.heightCss) < 96) {
+      return
+    }
+
+    this.widthCss = nextW
+    this.heightCss = nextH
     this.dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.35 : 1.75)
 
     this.renderer.setPixelRatio(this.dpr)

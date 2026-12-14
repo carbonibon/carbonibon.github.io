@@ -1,3 +1,5 @@
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CarbonCanvas } from './components/CarbonCanvas'
 import { HudChrome } from './components/HudChrome'
@@ -6,12 +8,14 @@ import { COPY } from './content/copy'
 import type { AttractorId, InkMode, Lang } from './content/copy'
 import { createScrollController } from './engine/scroll'
 import type { ScrollController } from './engine/scroll'
-import { setAttractor, setInkMode, setTurbulence } from './engine/store'
+import { engineState, setAttractor, setInkMode, setTurbulence } from './engine/store'
 import { FieldLabAct } from './sections/FieldLabAct'
 import { HeroAct } from './sections/HeroAct'
 import { SignalAct } from './sections/SignalAct'
 import { ThesisAct } from './sections/ThesisAct'
 import { WorksAct } from './sections/WorksAct'
+
+gsap.registerPlugin(ScrollTrigger)
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
@@ -34,7 +38,35 @@ export function App() {
       setActiveAct(actIdx)
     })
     scrollRef.current = controller
+
+    // Crisp dark-edit GSAP ScrollTrigger choreography (skipped automatically under reduced-motion)
+    const ctx = gsap.context(() => {
+      if (engineState.reducedMotion) return
+      const blocks = gsap.utils.toArray<HTMLElement>(
+        '.thesis__copy, .pillar, .works__header, .work-card, .reveal-block, .signal__card',
+      )
+      for (const el of blocks) {
+        gsap.fromTo(
+          el,
+          { y: 26, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.78,
+            ease: 'power4.out',
+            clearProps: 'transform',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 88%',
+              once: true,
+            },
+          },
+        )
+      }
+    })
+
     return () => {
+      ctx.revert()
       controller.destroy()
       scrollRef.current = null
     }
