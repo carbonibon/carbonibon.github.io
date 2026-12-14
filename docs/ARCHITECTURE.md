@@ -1,19 +1,17 @@
-# CARBONIBON — Technical Architecture (`ARCHITECTURE.md`)
+# CARBONIBON v2 — Technical Architecture (`ARCHITECTURE.md`)
 
-## 1. Frame Execution Pipeline (`src/engine/ticker.ts`)
-Single `requestAnimationFrame` managed by `Tempus` in deterministic priority order:
-1. `ORDER.SCROLL (0)` — `Lenis.raf(time)` updates smooth scroll position & normalized velocity.
-2. `ORDER.TIMELINE (1)` — `GSAP.updateRoot(time / 1000)` + `ScrollTrigger.update()`.
-3. `ORDER.SIM (2)` — GPGPU Ping-Pong FBO pass (`Velocity` + `Position` integration with Curl Noise + Strange Attractor ODE + pointer gravitational impulse).
-4. `ORDER.RENDER (3)` — Main scene render to offscreen `WebGLRenderTarget` (SDF Raymarched Obsidian Core + VTF Hardware-Instanced Carbon Shards) → Single-Pass Monochrome Dark-Edit Post Shader (Bayer 4×4 Dither + Edge Halftone + Velocity Chromatic Split + Subtle Vignette/Grain).
-5. `ORDER.HUD (4)` — Throttled (every ~120ms) telemetry DOM text updates (FPS, draw calls, active attractor equation, scroll coordinates) + per-frame CSS custom property writes (`--scroll`, `--vel`) with zero React re-renders.
+## 1. Unified Frame Execution (`src/engine/ticker.ts`)
+1. `ORDER.SCROLL (0)` — `Lenis.raf(time)` updates smooth scroll `0..1`, velocity, and portal impact damping.
+2. `ORDER.CAMERA (1)` — `CameraRig` samples `CatmullRomCurve3` position & lookAt splines, applies velocity FOV stretch, camera roll, responsive mobile framing, pointer parallax, and monolith inspect overrides.
+3. `ORDER.RENDER (2)` — Renders `ObsidianFloor`, `Megastructure` (canyon + rib tunnel), `GodRays` + drifting ash motes, `ArtifactMonoliths`, and (when `scroll > 0.62`) `BlackHoleSingularity` into HDR `HalfFloat` buffer → 2 Quarter-Res Bloom passes → Final ACES / Film / Manga Screentone composite pass (`CinemaPostPass`).
+4. `ORDER.UI (3)` — Writes CSS custom properties (`--scroll-progress`) for the right-edge scroll hairline without triggering React re-renders.
 
-## 2. Core WebGL Modules (`src/scene/`)
-- `CarbonEngine.ts`: Lifecycle orchestrator (`WebGLRenderer`, DPR cap, resize, `webglcontextlost`, `compile`, full `.dispose()`, GPU tier detection).
-- `GpgpuField.ts`: Offscreen ping-pong `WebGLRenderTarget` (`HalfFloatType` with automatic float-render-target capability check + procedural shader fallback if device lacks float FBO write) simulating 36,864 (desktop) or 9,216 (mobile) oriented 3D carbon shards (`InstancedBufferGeometry` + Vertex Texture Fetch).
-- `ObsidianCore.ts`: 1-draw-call analytical **SDF Raymarching** centerpiece morphing seamlessly across scroll acts (Smooth-min Obsidian Sphere → Gyroid Minimal Surface → Folded Schwarz-like Math Monolith → Event Horizon Ring) with analytical normals, crisp Fresnel silver rim, and Sobel/fwidth ink silhouette accents.
-- `MonochromePostPass.ts`: Fullscreen single-triangle post-processing pass applying Bayer 4×4 ordered dithering, halftone shadow quantization, scroll-velocity RGB micro-split, impact-frame contrast pulse, and subtle film grain.
-
-## 3. State & i18n (`src/engine/store.ts`, `src/content/copy.ts`)
-- **Transient Mutable Store (`engineState`)**: Plain typed object mutated in-place by scroll/pointer/lab controls and read directly inside shaders — zero garbage collection.
-- **React UI State**: Only coarse discrete toggles (`lang: 'en' | 'tr'`, `attractor: 'lorenz' | 'thomas' | 'aizawa' | 'gravity'`, `inkMode: 'cinema' | 'manga' | 'wire'`, `copied`).
+## 2. Scene Modules (`src/scene/`)
+- `cameraPath.ts`: Dual `CatmullRomCurve3` cinema camera rail (`z = +46` to `-77`) + responsive mobile portrait adjustment.
+- `world/ObsidianFloor.ts` (`shaders/floor.glsl.ts`): Animated micro-ripples & analytical Fresnel reflections of chasm mist, portal lights, cathedral pools, and the Black Hole horizon.
+- `world/Megastructure.ts` (`shaders/architecture.glsl.ts`): Instanced towering monolith canyon (`110` instances) + cantilevered cross-bridges + brutalist rib-portal tunnel (`24` ribs) with triplanar seams and chiaroscuro rim lighting.
+- `world/GodRays.ts`: Volumetric angled light shafts + atmospheric floating ash particles.
+- `world/ArtifactMonoliths.ts` (`shaders/monolith.glsl.ts`): 3 raycastable floating 3D brutalist sculptures with procedural `1024×1536` `CanvasTexture` etched front plates and orbiting secondary geometries.
+- `world/BlackHoleSingularity.ts` (`shaders/blackHole.glsl.ts`): Schwarzschild null-geodesic raymarched Black Hole with photon ring, dual-phase crossfaded Keplerian accretion shear, and relativistic Doppler beaming.
+- `CinemaPostPass.ts` (`shaders/cinemaPost.glsl.ts`): Quarter-res HDR halation bloom + ACES monochrome film/manga composite (`FILM` vs `MANGA` screentone dots & Sobel contours).
+- `CinemaEngine.ts`: WebGL2 lifecycle, raycasting tap vs drag detection, context loss recovery, and full disposal.

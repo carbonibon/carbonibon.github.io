@@ -1,39 +1,29 @@
 # CARBONIBON — Engineering Constitution (`AGENTS.md`)
 
-> Single source of truth for every conversation and contributor working on the CARBONIBON 3D monograph.
+> Single source of truth for the CARBONIBON 3D monochrome cinema world.
 
-## 1. Identity & Editorial Scope
-- **Persona:** `carbonibon` — 8 years of JavaScript mastery fused with AI, Mathematics, and Physics.
-- **Language:** Primary copy in **English** (`en`), with instant zero-reload **Turkish** (`tr`) switching (`src/content/copy.ts`). Every font must support full Latin-Extended Turkish glyphs (`ğüşıöçĞÜŞİÖÇ`).
-- **Visual Direction:** Stark monochrome obsidian (`#050506`) and manga paper (`#F4F4F0`), dark anime-edit pacing (crisp `expo.out` cuts, brief scroll-velocity impact frames), ordered dithering & ink halftone shading.
-- **Hard Exclusions:**
-  - **No Web Audio / synthetic sound effects** (pure visual & tactile silence).
-  - **No purple/neon gradients**, no glowing colored borders, no biscuit-pill badges with pulsing dots, no icon-stuffed bento grids, no CSS `scroll-behavior: smooth`.
-  - **No external `.glb` or static raster image dependencies** — 100% pure-code procedural WebGL/GLSL + vector typography.
+## 1. Identity & Anti-Slop Rules
+- **Persona:** `carbonibon` — 8 years of JavaScript fused with AI, mathematics, and physics.
+- **Language:** Primary copy in **English** (`en`), instant **Turkish** (`tr`) switch (`src/content/copy.ts`). Fonts (`Barlow Condensed`, `IBM Plex Mono`) must support full Latin-Extended Turkish glyphs (`ğüşıöçĞÜŞİÖÇ`).
+- **Hard Anti-Slop Exclusions:**
+  - **NO frosted glassmorphism** (`backdrop-filter: blur`) on cards or navbars.
+  - **NO eyebrow spam** (`02 // ...`), NO 3-column pillars, NO stacked HTML project cards, NO slider control panels, NO FPS HUD badges, NO mobile bottom tab bars.
+  - **NO `Space Grotesk` + `Newsreader italic`**, NO em-dash (`—`) AI prose or poetic SaaS slogans.
+  - **NO Web Audio** (pure visual & tactile cinema).
+  - **NO external `.glb` or static raster image dependencies** — 100% pure-code WebGL2/GLSL3 + procedural `CanvasTexture`.
+  - **95% Unobstructed 3D Viewport:** Fixed `100vw × 100svh` WebGL2 stage navigated along a continuous 120-unit 4-Act 3D world via a `780vh` scroll track (`Lenis` + `Tempus`).
 
 ## 2. Locked Tech Stack
-- **Build & UI:** `vite`, `react@19`, `typescript` (strict), Vanilla CSS design tokens (`src/styles/`).
-- **3D & Shaders:** `three` (WebGL2 custom GLSL shaders, GPGPU FBO ping-pong, SDF Raymarching, `InstancedBufferGeometry`).
-- **Motion & RAF:** `gsap` (+ `ScrollTrigger`), `lenis`, `tempus` (**single unified `requestAnimationFrame` loop**).
+- **Build & UI:** `vite`, `react@19`, `typescript` (strict), Vanilla CSS (`src/styles/`).
+- **3D & Shaders:** `three` (WebGL2 `RawShaderMaterial` with `glslVersion: THREE.GLSL3`, `CatmullRomCurve3` camera & lookAt splines, `InstancedMesh`, Schwarzschild geodesic lensing, quarter-res HDR bloom + Film/Manga post-pass).
+- **Motion & RAF:** `lenis`, `tempus` (**single unified `requestAnimationFrame` loop**).
 
 ## 3. Zero-GC & GPU Performance Contract
-- **Single RAF Loop:** All Lenis scroll updates, GSAP ticks, GPGPU passes, SDF rendering, and DOM telemetry updates run through `src/engine/ticker.ts` (`Tempus`). Never spawn independent `requestAnimationFrame` loops.
-- **Zero Per-Frame Allocations:** Pre-allocate `THREE.Vector2/3`, `Matrix4`, uniforms, and typed arrays outside `update(time, dt)`. Never call React `setState` inside the frame loop; drive DOM motion exclusively via CSS custom properties (`--scroll`, `--vel`, `--impact`, `--mx`, `--my`) or direct `textContent` refs.
+- **Single RAF Loop:** `Lenis.raf`, camera spline evaluation, world updates, HDR/Bloom/Composite rendering, and scroll hairline update run on `src/engine/ticker.ts` (`Tempus`). Never spawn extra `requestAnimationFrame` loops.
+- **Zero Per-Frame Allocations:** Pre-allocate vectors, matrices, rays, and uniforms outside the frame loop. Never call React `setState` on continuous scroll/pointer values.
 - **DPR Caps:** Mobile `<= 1.35`, Desktop `<= 1.75`.
-- **Draw-Call Budget:** `<= 25` active draw calls per frame (target `< 12`).
-- **Mobile GPU Safety:**
-  - Use `THREE.HalfFloatType` (with automatic capability check and analytical fallback) for GPGPU FBOs so iOS Safari and mobile Android GPUs never render black.
-  - Scale GPGPU simulation grid dynamically: Desktop `192x192` (`36,864` instanced shards), Mobile `96x96` (`9,216` instanced shards).
-- **Mandatory Lifecycle Hygiene:**
-  - Pre-compile shaders cleanly before reveal (`renderer.compile` / `compileAsync`).
-  - Handle `webglcontextlost` and `webglcontextrestored`.
-  - Dispose every `BufferGeometry`, `Material`, `WebGLRenderTarget`, `Texture`, and `WebGLRenderer` on unmount.
+- **Mandatory Lifecycle Hygiene:** Pre-compile shaders upfront, handle `webglcontextlost`/`webglcontextrestored`, ignore mobile vertical-only URL-bar resize shifts `< 96px`, and `.dispose()` every geometry, material, render target, texture, and renderer on unmount.
 
-## 4. Research-First Engineering Protocol
-- Before choosing a non-trivial technical or visual approach (shaders, scroll transitions, mobile touch ergonomics, typography choreography, deployment), inspect real production award-winning repositories and references first (e.g., `brunosimon/folio-2025`, `darkroomengineering/satus`, `DDW-X/lusion.co`, `craftzdog/craftzdog-homepage`) so decisions are grounded in proven visual & GPU craft rather than guesswork.
-
-## 5. Verification Gate Before Marking Any Milestone Done
-1. `npm run build` (`tsc -b && vite build`) passes with zero TypeScript or bundler errors.
-2. Chrome DevTools visual audit on both **Desktop (`1440x900`)** and **Mobile (`390x844`)** confirms:
-   - Zero console errors and zero WebGL shader warnings.
-   - Smooth typography legibility, no overflow, crisp EN/TR switching, interactive Physics Lab works on touch and pointer.
+## 4. Research-First & Verification Gate
+- Ground non-trivial 3D/camera/shader decisions in proven studio patterns (`Igloo Inc`, `Lusion`, `folio-2025`, geodesic raymarching).
+- Before finishing: `npm run build` passes cleanly, and Chrome DevTools inspection across **Desktop (`1440×900`)** and **Mobile (`390×844` touch)** confirms zero console/WebGL errors, clean Turkish typography, and strong cinematic framing in every act.

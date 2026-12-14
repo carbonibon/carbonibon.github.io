@@ -1,132 +1,127 @@
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CarbonCanvas } from './components/CarbonCanvas'
-import { HudChrome } from './components/HudChrome'
+import { ActOverlays } from './components/ActOverlays'
+import { CinemaChrome } from './components/CinemaChrome'
+import { CinemaStage } from './components/CinemaStage'
+import { MonolithDossier } from './components/MonolithDossier'
 import { Preloader } from './components/Preloader'
 import { COPY } from './content/copy'
-import type { AttractorId, InkMode, Lang } from './content/copy'
+import type { Lang } from './content/copy'
 import { createScrollController } from './engine/scroll'
 import type { ScrollController } from './engine/scroll'
-import { engineState, setAttractor, setInkMode, setTurbulence } from './engine/store'
-import { FieldLabAct } from './sections/FieldLabAct'
-import { HeroAct } from './sections/HeroAct'
-import { SignalAct } from './sections/SignalAct'
-import { ThesisAct } from './sections/ThesisAct'
-import { WorksAct } from './sections/WorksAct'
-
-gsap.registerPlugin(ScrollTrigger)
+import { worldState } from './engine/store'
+import type { ActIndex, MonolithIndex } from './engine/store'
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
   const [ready, setReady] = useState(false)
-  const [activeAct, setActiveAct] = useState(0)
-  const [attractor, setAttractorState] = useState<AttractorId>('lorenz')
-  const [inkMode, setInkModeState] = useState<InkMode>('cinema')
-  const [turbulence, setTurbulenceState] = useState(0.42)
+  const [mangaMode, setMangaMode] = useState(false)
+  const [activeAct, setActiveAct] = useState<ActIndex>(0)
+  const [focusedMonolith, setFocusedMonolith] = useState<MonolithIndex>(-1)
+  const [inspectedMonolith, setInspectedMonolith] = useState<MonolithIndex>(-1)
+  const [finaleActive, setFinaleActive] = useState(false)
+  const [horizonTouched, setHorizonTouched] = useState(false)
 
   const scrollRef = useRef<ScrollController | null>(null)
   const copy = COPY[lang]
 
   useEffect(() => {
     document.documentElement.lang = lang
-    document.title = COPY[lang].meta.title
+    document.title = COPY[lang].title
   }, [lang])
 
   useEffect(() => {
-    const controller = createScrollController((actIdx) => {
-      setActiveAct(actIdx)
+    const controller = createScrollController({
+      onActChange: (act) => setActiveAct(act),
+      onFocusMonolith: (idx) => setFocusedMonolith(idx),
+      onFinaleChange: (active) => setFinaleActive(active),
     })
     scrollRef.current = controller
-
-    // Crisp dark-edit GSAP ScrollTrigger choreography (skipped automatically under reduced-motion)
-    const ctx = gsap.context(() => {
-      if (engineState.reducedMotion) return
-      const blocks = gsap.utils.toArray<HTMLElement>(
-        '.thesis__copy, .pillar, .works__header, .work-card, .reveal-block, .signal__card',
-      )
-      for (const el of blocks) {
-        gsap.fromTo(
-          el,
-          { y: 26, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.78,
-            ease: 'power4.out',
-            clearProps: 'transform',
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 88%',
-              once: true,
-            },
-          },
-        )
-      }
-    })
-
     return () => {
-      ctx.revert()
       controller.destroy()
       scrollRef.current = null
     }
   }, [])
 
+  useEffect(() => {
+    scrollRef.current?.setPaused(inspectedMonolith >= 0)
+  }, [inspectedMonolith])
+
   const handleReady = useCallback(() => {
     setReady(true)
   }, [])
 
-  const handleNavigate = useCallback((target: string | number) => {
-    scrollRef.current?.scrollTo(target)
+  const handleToggleManga = useCallback((manga: boolean) => {
+    worldState.mangaMode = manga
+    setMangaMode(manga)
   }, [])
 
-  const handleChangeAttractor = useCallback((id: AttractorId) => {
-    setAttractorState(id)
-    setAttractor(id)
+  const handleSelectMonolith = useCallback((idx: MonolithIndex) => {
+    worldState.inspectedMonolith = idx
+    setInspectedMonolith(idx)
   }, [])
 
-  const handleChangeInkMode = useCallback((mode: InkMode) => {
-    setInkModeState(mode)
-    setInkMode(mode)
+  const handleCloseDossier = useCallback(() => {
+    worldState.inspectedMonolith = -1
+    setInspectedMonolith(-1)
   }, [])
 
-  const handleChangeTurbulence = useCallback((val: number) => {
-    setTurbulenceState(val)
-    setTurbulence(val)
+  const handleHorizonInteract = useCallback(() => {
+    setHorizonTouched(true)
   }, [])
+
+  const handleResetScroll = useCallback(() => {
+    worldState.inspectedMonolith = -1
+    setInspectedMonolith(-1)
+    scrollRef.current?.scrollToProgress(0)
+  }, [])
+
+  const inspectedSpec =
+    inspectedMonolith === 0 || inspectedMonolith === 1 || inspectedMonolith === 2
+      ? copy.act3.monoliths[inspectedMonolith]
+      : null
 
   return (
     <>
       <a className="skip-link" href="#main-content">
-        {copy.meta.skipToContent}
+        {copy.skip}
       </a>
 
-      <CarbonCanvas onReady={handleReady} />
-      <Preloader ready={ready} copy={copy.preloader} />
-
-      <HudChrome
-        lang={lang}
-        copy={copy}
-        activeAct={activeAct}
-        onChangeLang={setLang}
-        onNavigate={handleNavigate}
+      <CinemaStage
+        onReady={handleReady}
+        onSelectMonolith={handleSelectMonolith}
+        onHorizonInteract={handleHorizonInteract}
       />
 
-      <main id="main-content" className="monograph">
-        <HeroAct copy={copy.hero} />
-        <ThesisAct copy={copy.thesis} />
-        <WorksAct copy={copy.works} onSelectAttractor={handleChangeAttractor} />
-        <FieldLabAct
-          copy={copy.lab}
-          attractor={attractor}
-          inkMode={inkMode}
-          turbulence={turbulence}
-          onChangeAttractor={handleChangeAttractor}
-          onChangeInkMode={handleChangeInkMode}
-          onChangeTurbulence={handleChangeTurbulence}
-        />
-        <SignalAct copy={copy.signal} />
-      </main>
+      <Preloader ready={ready} copy={copy.preloader} />
+
+      <CinemaChrome
+        lang={lang}
+        mangaMode={mangaMode}
+        copy={copy.chrome}
+        onChangeLang={setLang}
+        onToggleManga={handleToggleManga}
+        onResetScroll={handleResetScroll}
+      />
+
+      <ActOverlays
+        copy={copy}
+        activeAct={activeAct}
+        focusedMonolith={focusedMonolith}
+        inspectedMonolith={inspectedMonolith}
+        finaleActive={finaleActive}
+        horizonTouched={horizonTouched}
+        onInspectMonolith={(idx) => handleSelectMonolith(idx)}
+        onReturnTop={handleResetScroll}
+      />
+
+      <MonolithDossier
+        spec={inspectedSpec}
+        copy={copy.act3}
+        onClose={handleCloseDossier}
+      />
+
+      {/* 780vh invisible scroll rail that drives the 120-unit cinema camera spline */}
+      <div className="scroll-track" aria-hidden="true" />
     </>
   )
 }

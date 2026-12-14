@@ -2,19 +2,14 @@ import Tempus from 'tempus'
 
 export const ORDER = {
   SCROLL: 0,
-  TIMELINE: 1,
-  SIM: 2,
-  RENDER: 3,
-  HUD: 4,
+  CAMERA: 1,
+  RENDER: 2,
+  UI: 3,
 } as const
 
 export type TickerOrder = (typeof ORDER)[keyof typeof ORDER]
 export type FrameCallback = (timeMs: number, deltaMs: number) => void
 
-/**
- * Registers a frame callback on the single unified Tempus RAF loop.
- * Returns an unsubscribe function that safely cleans up on unmount.
- */
 export function onFrame(callback: FrameCallback, order: TickerOrder): () => void {
   const dispose = Tempus.add(
     ({ time, deltaTime }) => {

@@ -1,36 +1,15 @@
 :root {
-  /* Strict Monochrome Ink Spectrum */
-  --void: #050506;
-  --carbon: #0b0c0e;
-  --graphite: #15171c;
-  --surface-glass: rgba(5, 5, 6, 0.68);
-  --surface-panel: rgba(11, 12, 14, 0.78);
-  --ink: #f4f4f0;
-  --silver: #b2b5bd;
-  --ash: #70747e;
-  --hairline: rgba(244, 244, 240, 0.14);
-  --hairline-strong: rgba(244, 244, 240, 0.36);
+  --void: #040405;
+  --obsidian: #070709;
+  --paper: #f2f1ec;
+  --silver: #a9acb3;
+  --ash: #666a74;
+  --rule: rgba(242, 241, 236, 0.16);
+  --rule-strong: rgba(242, 241, 236, 0.42);
 
-  /* Typography */
-  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Fluid Type Scale */
-  --text-hero: clamp(3.1rem, 11.4vw, 9.6rem);
-  --text-h2: clamp(2rem, 5.1vw, 4.4rem);
-  --text-h3: clamp(1.35rem, 2.3vw, 2rem);
-  --text-lead: clamp(1rem, 1.35vw, 1.24rem);
-  --text-body: clamp(0.94rem, 1.05vw, 1.02rem);
-  --text-mono: 0.72rem;
-
-  /* Layout Rhythm */
-  --gutter: clamp(1.1rem, 4vw, 3.25rem);
-  --max-width: 1360px;
-  --radius: 2px;
-
-  /* Zero-GC Engine Driven Variables */
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
   --scroll-progress: 0;
-  --scroll-vel: 0;
-  --impact: 0;
 }
