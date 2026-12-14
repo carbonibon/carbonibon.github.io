@@ -1,16 +1,23 @@
 ---
 name: visual-qa-audit
-description: Use when verifying visual quality, typography, monochrome contrast, responsive mobile layout, WebGL shader rendering, and console cleanliness of the CARBONIBON site via Chrome DevTools.
+description: Runs the full build, desktop and mobile Chrome DevTools visual audit, interactive WebGL checks, EN/TR Turkish glyph verification, performance trace, and static MIME verification after UI or scene edits.
 ---
 
-# Visual QA Audit Procedure
+# Visual & Runtime QA Audit
 
-1. Run `npm run build` first and ensure `tsc -b` + `vite build` exit cleanly with zero errors.
-2. Serve the production build (`npm run preview -- --port 4173 --host 127.0.0.1`).
-3. With Chrome DevTools MCP:
-   - Inspect **Desktop (`1440x900`)** across all 5 scroll acts (Hero, Thesis, Works, Field Lab, Signal) and capture screenshots.
-   - Inspect **Mobile (`390x844`, touch enabled)** to verify zero horizontal overflow, legible type, responsive HUD, and intact 3D canvas.
-   - Toggle `EN ↔ TR` and verify Turkish diacritics (`ğüşıöçĞÜŞİÖÇ`) render cleanly with no layout breaks.
-   - Switch Field Lab attractors (`Lorenz`, `Thomas`, `Aizawa`, `Gravity`) and Ink modes (`Cinema`, `Manga`, `Wire`).
-   - Run `list_console_messages` and verify zero JS runtime errors and zero WebGL shader compile/link warnings.
-4. Fix any detected flaw immediately and re-verify before reporting done.
+Run this complete checklist after building or modifying scene, UI, or asset code (using `chrome-devtools-plugin` and shell tools):
+
+1. **Static Gate:** Run `npm run typecheck && npm run build` cleanly with zero TypeScript or bundler errors.
+2. **Scroll Reset & Cold Boot:** Confirm `history.scrollRestoration = 'manual'` and `window.scrollTo(0, 0)` on boot; verify the preloader unblocks smoothly once priority assets and PSO pre-warming finish.
+3. **Desktop (`1440x900`) & Mobile Touch (`390x844`) Canvas Assertions:**
+   - Assert the WebGL `<canvas>` backing buffer (`canvas.width`, `canvas.height`) matches viewport CSS size × clamped DPR (`<= 1.75` desktop, `<= 1.35` mobile) and is never left at `300x150`.
+   - Confirm active scene draw calls stay within the declared architecture budget.
+4. **Full Scroll & Interactive Verb Sweep:**
+   - Capture screenshots across every continuous act (`0.00` through `1.00`), plus each visual mode (`INK`, `MANGA`, `DARK`).
+   - Test every pointer/touch verb end-to-end: fluid X-ray drag/swipe cleave, gravity well hold, prism turntable inertia drag + dossier open/close, and black-hole aim drag + comet launch.
+   - Confirm zero uncaught console errors, zero WebGL shader/FBO warnings, and zero failed HTTP/network requests.
+5. **EN / TR Bilingual & Typography Integrity:**
+   - Toggle `EN <-> TR` on both desktop and mobile and confirm Turkish glyphs (`ğüşıöçĞÜŞİÖÇ`) render cleanly without missing-glyph fallbacks, clipping, or boxed SaaS frames.
+6. **Performance & Static Serving Checks:**
+   - Capture a Chrome DevTools performance trace (`performance_start_trace` / `performance_stop_trace`) and report LCP and CLS metrics.
+   - Verify live static asset headers via `curl -sI` for `.html` (`text/html`), `.js` (`application/javascript`), and `.webp` (`image/webp`).

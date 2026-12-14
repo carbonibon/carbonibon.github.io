@@ -1,26 +1,26 @@
-# CARBONIBON // ISSUE 06 — Engineering Constitution (`AGENTS.md`)
+# CARBONIBON Project Rules
 
-> Single source of truth for the CARBONIBON interactive dark-edit seinen manga & WebGL2 experience.
+## Identity & Core Aesthetic
+- Brand: **CARBONIBON** (`carbonibon` / `carbonibon.github.io`) — high-craft monochrome WebGL2 interactive portfolio fusing 8 years of JavaScript with AI, mathematics, and physics.
+- Default language: **EN**, with live **EN ↔ TR** bilingual parity (`src/content/copy.ts`; verify Turkish glyphs `ğüşıöçĞÜŞİÖÇ` in `Barlow Condensed` and `IBM Plex Mono`).
+- Visual discipline: high-contrast obsidian monochrome, physical light/refraction/fluid craft, frameless editorial typography, zero generic SaaS chrome.
 
-## 1. Identity & Anti-Slop Rules
-- **Persona:** `carbonibon` — 8 years of JavaScript fused with AI, mathematics, and physics.
-- **Language:** Primary copy in **English** (`en`), instant **Turkish** (`tr`) switch (`src/content/copy.ts`). Fonts (`Barlow Condensed`, `IBM Plex Mono`) must support full Latin-Extended Turkish glyphs (`ğüşıöçĞÜŞİÖÇ`).
-- **Hard Anti-Slop Exclusions:**
-  - **NO frosted glassmorphism** (`backdrop-filter: blur`) on cards, navbars, or drawers.
-  - **NO eyebrow spam**, NO 3-column pillars, NO stacked SaaS template cards, NO slider HUDs, NO FPS badges, NO Web Audio.
-  - **Custom Artwork + Real-Time WebGL2 Physics:** Combines 6 optimized monochrome seinen `.webp` plates (`public/manga/*.webp`, `~1.3 MB` total) with single-draw-call triangulated fracture meshes (`36` / `48` shards), diagonal katana UV cut shearing, and Schwarzschild raymarched gravity slingshot physics.
-  - **Unobstructed Viewport:** Fixed `100vw × 100svh` WebGL2 stage navigated across 5 interactive chapters via a `760vh` scroll track (`Lenis` + `Tempus`).
+## Universal Anti-Slop Red Lines (Permanent)
+- **Zero SaaS / Template UI:** Never introduce frosted glassmorphism cards (`backdrop-filter: blur`), gradient pill badges, eyebrow spam, generic Bento grids, FPS badges, or boxed rectangular caption wrappers.
+- **Zero Empty-Void Quads:** Never suspend flat low-poly planes in an unlit `#000`/`#040405` vacuum or stitch scenes together with abrupt `uOpacity` fades across empty Z-gaps.
+- **Tactile First:** Every scene act must expose a direct, zero-GC pointer + touch verb with visible physical response (never a passive camera rail).
+- **Lightweight Dependencies:** Keep the runtime lean; avoid adding heavy npm packages when custom GLSL/Three.js geometry or `CanvasTexture` solves the problem cleanly.
 
-## 2. Locked Tech Stack
-- **Build & UI:** `vite`, `react@19`, `typescript` (strict), Vanilla CSS (`src/styles/`).
-- **3D & Shaders:** `three` (WebGL2 `RawShaderMaterial` with `glslVersion: THREE.GLSL3`, keyframed Catmull-Rom camera choreography, single-draw-call triangulated fracture meshes, Schwarzschild geodesic lensing + orbital matter particle pool, quarter-res HDR bloom + `INK`/`MANGA`/`DARK` post-pass with radial speedlines & invert flashes).
-- **Motion & RAF:** `lenis`, `tempus` (**single unified `requestAnimationFrame` loop**).
+## Locked Stack & Key Paths
+- **Core Stack:** `vite`, `react@19`, `typescript` (strict), `three` (WebGL2 GLSL3), `lenis`, `tempus` (single unified `requestAnimationFrame` loop), `gsap`, Vanilla CSS (`src/styles/`).
+- **Repository Layout:** WebGL scenes & shaders live under `src/scene/`, scroll/state/RAF engine under `src/engine/`, UI components under `src/components/`, bilingual copy under `src/content/copy.ts`, architecture/handoff docs under `docs/`.
 
-## 3. Zero-GC & GPU Performance Contract
-- **Single RAF Loop:** `Lenis.raf`, camera keyframe evaluation, fracture/particle updates, HDR/Bloom/Composite rendering, and scroll hairline update run on `src/engine/ticker.ts` (`Tempus`). Never spawn extra `requestAnimationFrame` loops.
-- **Zero Per-Frame Allocations:** Pre-allocate vectors, typed particle buffers (`MAX_PARTICLES = 640`), rays, and uniforms outside the frame loop. Never call React `setState` on continuous scroll/pointer values.
-- **DPR Caps:** Mobile `<= 1.35`, Desktop `<= 1.75`.
-- **Mandatory Lifecycle Hygiene:** Disable browser `history.scrollRestoration` cleanly, pre-compile shaders upfront, handle `webglcontextlost`/`webglcontextrestored`, ignore mobile vertical-only URL-bar resize shifts `< 96px`, and `.dispose()` every geometry, material, render target, texture, and renderer on unmount.
+## Required Skills Workflow
+Activate the matching skill under `.agents/skills/` before editing:
+- `creative-webgl-direction` — Before designing scene acts, transitions, or visual layouts (requires Awwwards/Codrops benchmarking and a 4-column Pre-Code Gate table).
+- `gpu-shader-guardrails` — Whenever editing `src/scene/**`, shaders, FBOs, cameras, `Tempus` loops, or post-processing (GLSL3, non-premultiplied alpha, forced `resize(true)`, `1x1` scratch PSO pre-warm, zero-GC, `.dispose()`).
+- `visual-qa-audit` — After any UI, shader, or build change (`typecheck`, `build`, desktop `1440x900` + mobile `390x844` canvas/DPR checks, interactive verb tests, EN/TR glyphs, trace LCP/CLS, `curl -sI` MIME checks).
 
-## 4. Verification Gate
-- Before shipping: `npm run build` passes cleanly, Chrome DevTools performance trace confirms healthy LCP/CLS, and visual QA across **Desktop (`1440×900`)** and **Mobile (`390×844` touch)** verifies zero console/WebGL errors, clean Turkish diacritics, and crisp framing in every chapter.
+## Deployment Hygiene
+- Keep changes scoped cleanly to `carbonibon-site` (`main` source + `gh-pages` build when deploying) and synchronized profile assets (`carbonibon/carbonibon` `README.md`).
+- Never suppress build/type errors or skip headless browser QA before reporting completion.
