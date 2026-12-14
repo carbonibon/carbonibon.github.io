@@ -1,10 +1,11 @@
 import * as THREE from 'three'
+import type { VisualMode } from '../engine/store'
 import {
   BLUR_FRAG,
   BRIGHT_EXTRACT_FRAG,
-  CINEMA_COMPOSITE_FRAG,
+  MANGA_COMPOSITE_FRAG,
   POST_FULLSCREEN_VERT,
-} from './shaders/cinemaPost.glsl'
+} from './shaders/mangaPost.glsl'
 
 function createFullscreenTriangle(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry()
@@ -13,7 +14,7 @@ function createFullscreenTriangle(): THREE.BufferGeometry {
   return geo
 }
 
-export class CinemaPostPass {
+export class MangaPostPass {
   readonly sceneTarget: THREE.WebGLRenderTarget
   private readonly bloomA: THREE.WebGLRenderTarget
   private readonly bloomB: THREE.WebGLRenderTarget
@@ -106,14 +107,15 @@ export class CinemaPostPass {
       depthWrite: false,
       uniforms: {
         uTex: { value: this.bloomA.texture },
-        uTexelStep: { value: new THREE.Vector2(1 / this.bloomW, 0) },
+        uDir: { value: new THREE.Vector2(1, 0) },
+        uTexelSize: { value: new THREE.Vector2(1 / this.bloomW, 1 / this.bloomH) },
       },
     })
 
     this.compositeMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: POST_FULLSCREEN_VERT,
-      fragmentShader: CINEMA_COMPOSITE_FRAG,
+      fragmentShader: MANGA_COMPOSITE_FRAG,
       depthTest: false,
       depthWrite: false,
       uniforms: {
@@ -121,9 +123,12 @@ export class CinemaPostPass {
         uBloomTex: { value: this.bloomA.texture },
         uResolution: { value: new THREE.Vector2(w, h) },
         uTime: { value: 0 },
-        uScrollVel: { value: 0 },
-        uImpact: { value: 0 },
-        uMangaMode: { value: 0 },
+        uVelocity: { value: 0 },
+        uSlashPulse: { value: 0 },
+        uSlashAngle: { value: 0.72 },
+        uDomainPulse: { value: 0 },
+        uInvertFlash: { value: 0 },
+        uMode: { value: 0 },
       },
     })
 
@@ -141,41 +146,45 @@ export class CinemaPostPass {
     this.sceneTarget.setSize(w, h)
     this.bloomA.setSize(this.bloomW, this.bloomH)
     this.bloomB.setSize(this.bloomW, this.bloomH)
+    ;(this.blurMat.uniforms.uTexelSize!.value as THREE.Vector2).set(1 / this.bloomW, 1 / this.bloomH)
     ;(this.compositeMat.uniforms.uResolution!.value as THREE.Vector2).set(w, h)
   }
 
   render(
     renderer: THREE.WebGLRenderer,
     timeSec: number,
-    scrollVel: number,
-    impact: number,
-    mangaMode: boolean,
+    velocity: number,
+    slashPulse: number,
+    slashAngle: number,
+    domainPulse: number,
+    invertFlash: number,
+    mode: VisualMode,
   ): void {
-    // 1. Quarter-res bright extract -> bloomA
     this.quadMesh.material = this.brightMat
     renderer.setRenderTarget(this.bloomA)
     renderer.render(this.postScene, this.postCamera)
 
-    // 2. Horizontal Gaussian blur bloomA -> bloomB
-    this.blurMat.uniforms.uTex!.value = this.bloomA.texture
-    ;(this.blurMat.uniforms.uTexelStep!.value as THREE.Vector2).set(1.35 / this.bloomW, 0)
     this.quadMesh.material = this.blurMat
+    this.blurMat.uniforms.uTex!.value = this.bloomA.texture
+    ;(this.blurMat.uniforms.uDir!.value as THREE.Vector2).set(1, 0)
     renderer.setRenderTarget(this.bloomB)
     renderer.render(this.postScene, this.postCamera)
 
-    // 3. Vertical Gaussian blur bloomB -> bloomA
     this.blurMat.uniforms.uTex!.value = this.bloomB.texture
-    ;(this.blurMat.uniforms.uTexelStep!.value as THREE.Vector2).set(0, 1.35 / this.bloomH)
+    ;(this.blurMat.uniforms.uDir!.value as THREE.Vector2).set(0, 1)
     renderer.setRenderTarget(this.bloomA)
     renderer.render(this.postScene, this.postCamera)
 
-    // 4. Final Film / Manga Screentone Composite -> screen
-    const cu = this.compositeMat.uniforms
-    cu.uTime!.value = timeSec
-    cu.uScrollVel!.value = scrollVel
-    cu.uImpact!.value = impact
-    cu.uMangaMode!.value = mangaMode ? 1 : 0
     this.quadMesh.material = this.compositeMat
+    const u = this.compositeMat.uniforms
+    u.uTime!.value = timeSec
+    u.uVelocity!.value = velocity
+    u.uSlashPulse!.value = slashPulse
+    u.uSlashAngle!.value = slashAngle
+    u.uDomainPulse!.value = domainPulse
+    u.uInvertFlash!.value = invertFlash
+    u.uMode!.value = mode === 'ink' ? 0 : mode === 'manga' ? 1 : 2
+
     renderer.setRenderTarget(null)
     renderer.render(this.postScene, this.postCamera)
   }

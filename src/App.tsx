@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActOverlays } from './components/ActOverlays'
-import { CinemaChrome } from './components/CinemaChrome'
-import { CinemaStage } from './components/CinemaStage'
-import { MonolithDossier } from './components/MonolithDossier'
+import { ArchiveDossier } from './components/ArchiveDossier'
+import { ChapterOverlays } from './components/ChapterOverlays'
+import { MangaChrome } from './components/MangaChrome'
+import { MangaStage } from './components/MangaStage'
 import { Preloader } from './components/Preloader'
 import { COPY } from './content/copy'
 import type { Lang } from './content/copy'
 import { createScrollController } from './engine/scroll'
 import type { ScrollController } from './engine/scroll'
-import { worldState } from './engine/store'
-import type { ActIndex, MonolithIndex } from './engine/store'
+import { triggerDomainExpansion, worldState } from './engine/store'
+import type { ArchiveIndex, ChapterIndex, VisualMode } from './engine/store'
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
+  const [loadProgress, setLoadProgress] = useState(0)
   const [ready, setReady] = useState(false)
-  const [mangaMode, setMangaMode] = useState(false)
-  const [activeAct, setActiveAct] = useState<ActIndex>(0)
-  const [focusedMonolith, setFocusedMonolith] = useState<MonolithIndex>(-1)
-  const [inspectedMonolith, setInspectedMonolith] = useState<MonolithIndex>(-1)
+  const [visualMode, setVisualMode] = useState<VisualMode>('ink')
+  const [activeChapter, setActiveChapter] = useState<ChapterIndex>(0)
+  const [focusedArchive, setFocusedArchive] = useState<ArchiveIndex>(-1)
+  const [inspectedArchive, setInspectedArchive] = useState<ArchiveIndex>(-1)
+  const [domainExpanded, setDomainExpanded] = useState(false)
   const [finaleActive, setFinaleActive] = useState(false)
-  const [horizonTouched, setHorizonTouched] = useState(false)
+  const [matterLaunched, setMatterLaunched] = useState(false)
 
   const scrollRef = useRef<ScrollController | null>(null)
   const copy = COPY[lang]
@@ -31,8 +33,9 @@ export function App() {
 
   useEffect(() => {
     const controller = createScrollController({
-      onActChange: (act) => setActiveAct(act),
-      onFocusMonolith: (idx) => setFocusedMonolith(idx),
+      onChapterChange: (chapter) => setActiveChapter(chapter),
+      onFocusArchive: (idx) => setFocusedArchive(idx),
+      onDomainChange: (expanded) => setDomainExpanded(expanded),
       onFinaleChange: (active) => setFinaleActive(active),
     })
     scrollRef.current = controller
@@ -43,41 +46,55 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    scrollRef.current?.setPaused(inspectedMonolith >= 0)
-  }, [inspectedMonolith])
+    scrollRef.current?.setPaused(inspectedArchive >= 0)
+  }, [inspectedArchive])
+
+  const handleLoadProgress = useCallback((p: number) => {
+    setLoadProgress(p)
+  }, [])
 
   const handleReady = useCallback(() => {
     setReady(true)
   }, [])
 
-  const handleToggleManga = useCallback((manga: boolean) => {
-    worldState.mangaMode = manga
-    setMangaMode(manga)
+  const handleChangeMode = useCallback((mode: VisualMode) => {
+    worldState.visualMode = mode
+    setVisualMode(mode)
   }, [])
 
-  const handleSelectMonolith = useCallback((idx: MonolithIndex) => {
-    worldState.inspectedMonolith = idx
-    setInspectedMonolith(idx)
+  const handleSelectArchive = useCallback((idx: ArchiveIndex) => {
+    worldState.inspectedArchive = idx
+    setInspectedArchive(idx)
   }, [])
 
   const handleCloseDossier = useCallback(() => {
-    worldState.inspectedMonolith = -1
-    setInspectedMonolith(-1)
+    worldState.inspectedArchive = -1
+    setInspectedArchive(-1)
   }, [])
 
-  const handleHorizonInteract = useCallback(() => {
-    setHorizonTouched(true)
+  const handleExpandDomain = useCallback(() => {
+    triggerDomainExpansion()
+    setDomainExpanded(true)
+    if (worldState.scrollProgress < 0.82) {
+      scrollRef.current?.scrollToProgress(0.85)
+    }
   }, [])
 
-  const handleResetScroll = useCallback(() => {
-    worldState.inspectedMonolith = -1
-    setInspectedMonolith(-1)
-    scrollRef.current?.scrollToProgress(0)
+  const handleJumpChapter = useCallback((progress: number) => {
+    worldState.inspectedArchive = -1
+    setInspectedArchive(-1)
+    scrollRef.current?.scrollToProgress(progress)
+  }, [])
+
+  const handleSlash = useCallback(() => {}, [])
+
+  const handleMatterLaunch = useCallback(() => {
+    setMatterLaunched(true)
   }, [])
 
   const inspectedSpec =
-    inspectedMonolith === 0 || inspectedMonolith === 1 || inspectedMonolith === 2
-      ? copy.act3.monoliths[inspectedMonolith]
+    inspectedArchive === 0 || inspectedArchive === 1 || inspectedArchive === 2
+      ? copy.ch3.archives[inspectedArchive]
       : null
 
   return (
@@ -86,41 +103,46 @@ export function App() {
         {copy.skip}
       </a>
 
-      <CinemaStage
+      <MangaStage
+        onLoadProgress={handleLoadProgress}
         onReady={handleReady}
-        onSelectMonolith={handleSelectMonolith}
-        onHorizonInteract={handleHorizonInteract}
+        onSelectArchive={handleSelectArchive}
+        onSlash={handleSlash}
+        onMatterLaunch={handleMatterLaunch}
       />
 
-      <Preloader ready={ready} copy={copy.preloader} />
+      <Preloader ready={ready} progress={loadProgress} copy={copy.preloader} />
 
-      <CinemaChrome
+      <MangaChrome
         lang={lang}
-        mangaMode={mangaMode}
+        visualMode={visualMode}
+        activeChapter={activeChapter}
+        dossierOpen={inspectedArchive >= 0}
         copy={copy.chrome}
         onChangeLang={setLang}
-        onToggleManga={handleToggleManga}
-        onResetScroll={handleResetScroll}
+        onChangeMode={handleChangeMode}
+        onJumpChapter={handleJumpChapter}
       />
 
-      <ActOverlays
+      <ChapterOverlays
         copy={copy}
-        activeAct={activeAct}
-        focusedMonolith={focusedMonolith}
-        inspectedMonolith={inspectedMonolith}
+        activeChapter={activeChapter}
+        focusedArchive={focusedArchive}
+        inspectedArchive={inspectedArchive}
+        domainExpanded={domainExpanded}
         finaleActive={finaleActive}
-        horizonTouched={horizonTouched}
-        onInspectMonolith={(idx) => handleSelectMonolith(idx)}
-        onReturnTop={handleResetScroll}
+        matterLaunched={matterLaunched}
+        onInspectArchive={(idx) => handleSelectArchive(idx)}
+        onExpandDomain={handleExpandDomain}
+        onReturnTop={() => handleJumpChapter(0)}
       />
 
-      <MonolithDossier
+      <ArchiveDossier
         spec={inspectedSpec}
-        copy={copy.act3}
+        copy={copy.ch3}
         onClose={handleCloseDossier}
       />
 
-      {/* 780vh invisible scroll rail that drives the 120-unit cinema camera spline */}
       <div className="scroll-track" aria-hidden="true" />
     </>
   )
