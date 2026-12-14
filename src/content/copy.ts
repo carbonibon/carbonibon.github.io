@@ -26,29 +26,26 @@ export interface MangaCopy {
   }
   readonly chrome: {
     readonly brand: string
-    readonly issueTag: string
     readonly modes: {
       readonly ink: string
       readonly manga: string
       readonly dark: string
     }
     readonly chapters: readonly [string, string, string, string, string]
+    readonly chapterTitles: readonly [string, string, string, string, string]
   }
   readonly ch1: {
-    readonly stamp: string
     readonly jpStamp: string
     readonly title: string
     readonly sub: string
     readonly cue: string
   }
   readonly ch2: {
-    readonly chapterTag: string
     readonly title: string
     readonly line: string
     readonly hint: string
   }
   readonly ch3: {
-    readonly chapterTag: string
     readonly inspect: string
     readonly live: string
     readonly repo: string
@@ -57,14 +54,13 @@ export interface MangaCopy {
     readonly archives: readonly [ArchiveSpec, ArchiveSpec, ArchiveSpec]
   }
   readonly ch4: {
-    readonly chapterTag: string
     readonly title: string
     readonly sub: string
     readonly button: string
     readonly whisper: string
   }
   readonly ch5: {
-    readonly stamp: string
+    readonly footnote: string
     readonly title: string
     readonly github: string
     readonly copy: string
@@ -75,227 +71,219 @@ export interface MangaCopy {
 
 export const COPY: Record<Lang, MangaCopy> = {
   en: {
-    title: 'CARBONIBON // V4 OBSIDIAN CHAMBER',
+    title: 'CARBONIBON — Interactive WebGL2 Monograph',
     skip: 'Skip to interface',
     a11y: {
-      regionLabel: 'Interactive 3D chamber status',
-      controlsHint: 'Scroll through 5 acts, press 1 to 5 to jump chapters, or click Open Dossier in Act III.',
+      regionLabel: 'Interactive 3D monograph status',
+      controlsHint: 'Scroll through five movements, press keys 1 to 5 to jump worlds, or click Explore to open a specimen dossier.',
     },
     preloader: {
-      loading: 'WARMING SHADERS',
-      ready: 'CHAMBER READY',
+      loading: 'Compiling shaders',
+      ready: 'Ready',
     },
     chrome: {
       brand: 'CARBONIBON',
-      issueTag: 'V4 // CHAMBER',
       modes: {
         ink: 'INK',
         manga: 'MANGA',
         dark: 'DARK',
       },
-      chapters: ['01 // INKWELL', '02 // FRACTURE', '03 // OBELISKS', '04 // DOMAIN', '05 // ECLIPSE'],
+      chapters: ['I', 'II', 'III', 'IV', 'V'],
+      chapterTitles: ['Core', 'Abyss', 'Specimens', 'Horizon', 'Eclipse'],
     },
     ch1: {
-      stamp: 'ACT 01 // V4',
-      jpStamp: '墨黒の聖域',
+      jpStamp: '墨黒',
       title: 'CARBONIBON',
-      sub: '8 YEARS JS · AI · MATH · PHYSICS',
-      cue: 'DRAG TO X-RAY · SWIPE TO CLEAVE',
+      sub: 'Eight years of JavaScript, applied AI, and real-time physics.',
+      cue: 'Drag to reveal · Swipe to cleave',
     },
     ch2: {
-      chapterTag: 'ACT 02 // FRACTURE ENGINE',
-      title: 'CODE AS PHYSICS.',
-      line: '8 years of JavaScript — reforged with Eulerian Navier-Stokes fluid, AI, and analytical geometry.',
-      hint: 'HOLD FOR GRAVITY WELL · SWIPE TO BLAST SHARDS',
+      title: 'CODE AS PHYSICS',
+      line: 'Eulerian Navier-Stokes fluid, 4D conformal geometry, and analytical mechanics running live on the GPU.',
+      hint: 'Hold to bend space · Swipe to scatter shards',
     },
     ch3: {
-      chapterTag: 'ACT 03 // OBELISK ARCHIVE',
-      inspect: 'OPEN DOSSIER',
-      live: 'LIVE',
-      repo: 'SOURCE',
-      close: 'CLOSE',
-      hint: 'DRAG PRISM TO SPIN · CLICK TO OPEN',
+      inspect: 'Explore',
+      live: 'Live',
+      repo: 'Source',
+      close: 'Close',
+      hint: 'Drag specimen to rotate',
       archives: [
         {
           index: 0,
-          code: '01',
+          code: 'I',
           title: 'AXON-01',
-          subtitle: '20,000 GPU NEURONS · 0 GLB',
+          subtitle: '20,000 procedural GPU neurons',
           imageUrl: '/manga/panel_axon.webp',
           summary:
-            'Hackathon build combining WebGL2 cortical hemispheres, 440 procedural surface axons, 5-lobe camera choreography, and an exploded CAD capsule driven on a single Tempus loop.',
+            'Hackathon build combining WebGL2 cortical hemispheres, 440 procedural surface axons, multi-lobe camera choreography, and an exploded CAD capsule driven on a single Tempus loop.',
           specs: [
-            { k: 'STACK', v: 'THREE.JS · REACT 19 · TYPESCRIPT · GSAP · LENIS' },
-            { k: 'GEOMETRY', v: '20,000 PROCEDURAL NEURONS + 440 AXONS' },
-            { k: 'ASSETS', v: '0 EXTERNAL .GLB / PURE GPU BUFFERS' },
-            { k: 'BUDGET', v: '~16 DRAW CALLS · SINGLE RAF LOOP' },
+            { k: 'Stack', v: 'Three.js, React 19, TypeScript, GSAP, Lenis' },
+            { k: 'Geometry', v: '20,000 procedural neurons + 440 axons' },
+            { k: 'Assets', v: 'Zero external .glb files' },
+            { k: 'Budget', v: 'Under 16 draw calls on a single RAF loop' },
           ],
           liveUrl: 'https://axon-3d-experience.vercel.app',
           repoUrl: 'https://github.com/Oguzhancnbaz/axon-3d-experience',
-          scrollAnchor: 0.49,
+          scrollAnchor: 0.545,
         },
         {
           index: 1,
-          code: '02',
-          title: 'CARBON // V4',
-          subtitle: 'DUAL-REALITY OBSIDIAN CHAMBER',
+          code: 'II',
+          title: 'CARBON V5',
+          subtitle: 'Multi-world WebGL2 optical cinema',
           imageUrl: '/manga/panel_engine.webp',
           summary:
-            'Bespoke WebGL2 GLSL3 world merging a 128×128 Eulerian Navier-Stokes X-Ray fluid solver, Katana vorticity cleave, Snell/Beer-Lambert obsidian prisms, and Flamm’s Paraboloid singularity physics.',
+            'Four autonomous WebGL2 worlds bridged via Dual-FBO optical portals: 6-DOF Brownian spring camera, 4D hypersphere Möbius warp, carved Snell-refracting crystals, and Schwarzschild geodesics.',
           specs: [
-            { k: 'FLUID', v: '128×128 NAVIER-STOKES + DUAL-REALITY X-RAY MASK' },
-            { k: 'OPTICS', v: 'SNELL REFRACTION · BEER-LAMBERT · JACOBIAN CAUSTICS' },
-            { k: 'PHYSICS', v: 'GRAVITY WELL · RK2 SLINGSHOT · 48-SHARD BEVELS' },
-            { k: 'BUDGET', v: '<= 16 DRAW CALLS · ZERO-GC TEMPUS LOOP' },
+            { k: 'Pipeline', v: 'Dual-FBO portals + 128×128 Navier-Stokes' },
+            { k: 'Camera', v: '6-DOF fBm drift + critically damped springs' },
+            { k: 'Geometry', v: '4D Möbius conformal warp + carved crystals' },
+            { k: 'Budget', v: '3–10 active draws · zero-GC Tempus loop' },
           ],
           repoUrl: 'https://github.com/carbonibon/carbonibon.github.io',
-          scrollAnchor: 0.59,
+          scrollAnchor: 0.635,
         },
         {
           index: 2,
-          code: '03',
+          code: 'III',
           title: 'AI × PHYSICS',
-          subtitle: 'DYNAMICAL SYSTEMS · GPU SOLVERS',
+          subtitle: 'Dynamical systems & GPU solvers',
           imageUrl: '/manga/panel_physics.webp',
           summary:
-            'Applying 8 years of JavaScript and strict TypeScript engine craft to AI agents, relativistic geodesic math, and GPU-accelerated simulations tuned to lock crisp frame times on mobile.',
+            'Applying 8 years of JavaScript and strict TypeScript engine craft to AI agents, differential geometry, and GPU-accelerated simulations tuned for desktop and mobile.',
           specs: [
-            { k: 'DOMAIN', v: 'APPLIED AI · DIFFERENTIAL GEOMETRY · WEBGL2' },
-            { k: 'RUNTIME', v: '8 YEARS JAVASCRIPT / STRICT TYPESCRIPT' },
-            { k: 'SANDBOX', v: 'RK2 SCHWARZSCHILD GRAVITY SLINGSHOT' },
-            { k: 'STATUS', v: 'ACTIVE RESEARCH' },
+            { k: 'Focus', v: 'Applied AI, differential geometry, WebGL2' },
+            { k: 'Craft', v: '8 years JavaScript & strict TypeScript' },
+            { k: 'Physics', v: 'RK2 Schwarzschild gravitational slingshot' },
+            { k: 'Status', v: 'Active research' },
           ],
           repoUrl: 'https://github.com/carbonibon',
-          scrollAnchor: 0.69,
+          scrollAnchor: 0.725,
         },
       ],
     },
     ch4: {
-      chapterTag: 'ACT 04 // SINGULARITY',
-      title: 'DOMAIN EXPANSION',
-      sub: 'FLAMM PARABOLOID · RK2 SLINGSHOT',
-      button: 'SHATTER DOMAIN',
-      whisper: 'DRAG CENTER TO AIM RK2 ORBIT · TAP TO SLING COMETS',
+      title: 'EVENT HORIZON',
+      sub: 'Schwarzschild metric & RK2 orbital slingshot',
+      button: 'Collapse horizon',
+      whisper: 'Drag center to aim orbit · Tap to release',
     },
     ch5: {
-      stamp: 'ACT 05 // EQUILIBRIUM',
+      footnote: 'Istanbul · Systems, AI & Graphics',
       title: 'CARBONIBON',
-      github: 'GITHUB',
-      copy: 'COPY HANDLE',
-      copied: 'COPIED @CARBONIBON',
-      replay: 'REPLAY',
+      github: 'GitHub',
+      copy: 'Copy handle',
+      copied: 'Copied @carbonibon',
+      replay: 'Replay',
     },
   },
   tr: {
-    title: 'CARBONIBON // V4 OBSİDİYEN ODA',
+    title: 'CARBONIBON — Etkileşimli WebGL2 Monografi',
     skip: 'Arayüze geç',
     a11y: {
-      regionLabel: 'Etkileşimli 3B oda durumu',
-      controlsHint: '5 sahne boyunca kaydırın, bölümler için 1-5 tuşlarını kullanın veya Bölüm 03’te Dosyayı Aç’a tıklayın.',
+      regionLabel: 'Etkileşimli 3B monografi durumu',
+      controlsHint: 'Beş bölüm boyunca kaydırın, dünyalar arası geçiş için 1-5 tuşlarını kullanın veya İncele ile dosyayı açın.',
     },
     preloader: {
-      loading: 'SHADERLAR HAZIRLANIYOR',
-      ready: 'ODA HAZIR',
+      loading: 'Shaderlar hazırlanıyor',
+      ready: 'Hazır',
     },
     chrome: {
       brand: 'CARBONIBON',
-      issueTag: 'V4 // ODA',
       modes: {
         ink: 'INK',
         manga: 'MANGA',
         dark: 'DARK',
       },
-      chapters: ['01 // MÜREKKEP', '02 // KIRILMA', '03 // DİKİLİTAŞ', '04 // ALAN', '05 // TUTULMA'],
+      chapters: ['I', 'II', 'III', 'IV', 'V'],
+      chapterTitles: ['Çekirdek', 'Uçurum', 'Örnekler', 'Ufuk', 'Tutulma'],
     },
     ch1: {
-      stamp: 'SAHNE 01 // V4',
-      jpStamp: '墨黒の聖域',
+      jpStamp: '墨黒',
       title: 'CARBONIBON',
-      sub: '8 YIL JS · AI · MATEMATİK · FİZİK',
-      cue: 'X-RAY İÇİN SÜRÜKLE · KESMEK İÇİN SAVUR',
+      sub: 'Sekiz yıllık JavaScript, uygulamalı yapay zekâ ve gerçek zamanlı fizik.',
+      cue: 'Ortaya çıkarmak için sürükle · Kesmek için savur',
     },
     ch2: {
-      chapterTag: 'SAHNE 02 // KIRILMA MOTORU',
-      title: 'KOD DEĞİL, FİZİK.',
-      line: '8 yıllık JavaScript — Eulerian Navier-Stokes akışkanı, yapay zeka ve analitik geometriyle yeniden dövüldü.',
-      hint: 'ÇEKİM KUYUSU İÇİN BASILI TUT · PARÇALAMAK İÇİN SAVUR',
+      title: 'KOD DEĞİL, FİZİK',
+      line: 'GPU üzerinde canlı çalışan Eulerian Navier-Stokes akışkanı, 4B konformal geometri ve analitik mekanik.',
+      hint: 'Uzayı bükmek için basılı tut · Parçalamak için savur',
     },
     ch3: {
-      chapterTag: 'SAHNE 03 // DİKİLİTAŞ ARŞİVİ',
-      inspect: 'DOSYAYI AÇ',
-      live: 'CANLI',
-      repo: 'KAYNAK',
-      close: 'KAPAT',
-      hint: 'DÖNDÜRMEK İÇİN SÜRÜKLE · AÇMAK İÇİN DOKUN',
+      inspect: 'İncele',
+      live: 'Canlı',
+      repo: 'Kaynak',
+      close: 'Kapat',
+      hint: 'Döndürmek için sürükle',
       archives: [
         {
           index: 0,
-          code: '01',
+          code: 'I',
           title: 'AXON-01',
-          subtitle: '20.000 GPU NÖRON · 0 GLB',
+          subtitle: '20.000 prosedürel GPU nöronu',
           imageUrl: '/manga/panel_axon.webp',
           summary:
-            'Hackathon için üretilmiş; prosedürel kortikal yarımküreler, 440 akson fiberi, 5 loblu kamera koreografisi ve tek Tempus döngüsünde çalışan patlatılmış CAD kapsül.',
+            'Hackathon için üretilmiş; prosedürel kortikal yarımküreler, 440 akson fiberi, çok loblu kamera koreografisi ve tek Tempus döngüsünde çalışan patlatılmış CAD kapsül.',
           specs: [
-            { k: 'YIĞIN', v: 'THREE.JS · REACT 19 · TYPESCRIPT · GSAP · LENIS' },
-            { k: 'GEOMETRİ', v: '20.000 PROSEDÜREL NÖRON + 440 AKSON' },
-            { k: 'VARLIK', v: '0 HARİCİ .GLB / SAF GPU BUFFER' },
-            { k: 'BÜTÇE', v: '~16 DRAW CALL · TEK RAF DÖNGÜSÜ' },
+            { k: 'Yığın', v: 'Three.js, React 19, TypeScript, GSAP, Lenis' },
+            { k: 'Geometri', v: '20.000 prosedürel nöron + 440 akson' },
+            { k: 'Varlık', v: 'Sıfır harici .glb dosyası' },
+            { k: 'Bütçe', v: 'Tek RAF döngüsünde 16 draw call altı' },
           ],
           liveUrl: 'https://axon-3d-experience.vercel.app',
           repoUrl: 'https://github.com/Oguzhancnbaz/axon-3d-experience',
-          scrollAnchor: 0.49,
+          scrollAnchor: 0.545,
         },
         {
           index: 1,
-          code: '02',
-          title: 'CARBON // V4',
-          subtitle: 'ÇİFT GERÇEKLİKLİ OBSİDİYEN ODA',
+          code: 'II',
+          title: 'CARBON V5',
+          subtitle: 'Çok dünyalı WebGL2 optik sineması',
           imageUrl: '/manga/panel_engine.webp',
           summary:
-            '128×128 Navier-Stokes X-Ray akışkan çözücüsü, Katana vortisite kesiği, Snell/Beer-Lambert prizmalar ve Flamm Paraboloidi çekim fiziğini birleştiren özel WebGL2 GLSL3 motoru.',
+            'Çift-FBO optik portallarla bağlanan dört bağımsız WebGL2 dünyası: 6-DOF fBm yaylı kamera, 4B hiperküre Möbius bükümü, yontulmuş Snell kristalleri ve Schwarzschild fiziği.',
           specs: [
-            { k: 'AKIŞKAN', v: '128×128 NAVIER-STOKES + ÇİFT GERÇEKLİK X-RAY' },
-            { k: 'OPTİK', v: 'SNELL KIRILIMI · BEER-LAMBERT · JACOBIAN KOSTİK' },
-            { k: 'FİZİK', v: 'ÇEKİM KUYUSU · RK2 SAPAN · 48 EĞİMLİ PARÇA' },
-            { k: 'BÜTÇE', v: '<= 16 DRAW CALL · ZERO-GC TEMPUS DÖNGÜSÜ' },
+            { k: 'Hat', v: 'Çift-FBO portallar + 128×128 Navier-Stokes' },
+            { k: 'Kamera', v: '6-DOF fBm salınımı + kritik sönümlü yaylar' },
+            { k: 'Geometri', v: '4B Möbius konformal büküm + yontma kristaller' },
+            { k: 'Bütçe', v: '3–10 aktif çizim · sıfır-GC Tempus döngüsü' },
           ],
           repoUrl: 'https://github.com/carbonibon/carbonibon.github.io',
-          scrollAnchor: 0.59,
+          scrollAnchor: 0.635,
         },
         {
           index: 2,
-          code: '03',
+          code: 'III',
           title: 'AI × FİZİK',
-          subtitle: 'DİNAMİK SİSTEMLER · GPU ÇÖZÜCÜLER',
+          subtitle: 'Dinamik sistemler ve GPU çözücüler',
           imageUrl: '/manga/panel_physics.webp',
           summary:
-            '8 yıllık JavaScript ve katı TypeScript motor ustalığını; yapay zeka ajanları, göreli jeodezik matematik ve telefonda dahi akıcı çalışan GPU simülasyonlarıyla birleştiren çalışmalar.',
+            '8 yıllık JavaScript ve katı TypeScript motor ustalığını; yapay zekâ ajanları, diferansiyel geometri ve mobil cihazlarda dahi akıcı GPU simülasyonlarıyla birleştiren çalışmalar.',
           specs: [
-            { k: 'ALAN', v: 'UYGULAMALI AI · DİFERANSİYEL GEOMETRİ · WEBGL2' },
-            { k: 'ÇALIŞMA', v: '8 YIL JAVASCRIPT / STRICT TYPESCRIPT' },
-            { k: 'KUM HAVUZU', v: 'RK2 SCHWARZSCHILD ÇEKİM SAPANI' },
-            { k: 'DURUM', v: 'AKTİF ARAŞTIRMA' },
+            { k: 'Odak', v: 'Uygulamalı AI, diferansiyel geometri, WebGL2' },
+            { k: 'Ustalık', v: '8 yıl JavaScript ve katı TypeScript' },
+            { k: 'Fizik', v: 'RK2 Schwarzschild kütleçekim sapanı' },
+            { k: 'Durum', v: 'Aktif araştırma' },
           ],
           repoUrl: 'https://github.com/carbonibon',
-          scrollAnchor: 0.69,
+          scrollAnchor: 0.725,
         },
       ],
     },
     ch4: {
-      chapterTag: 'SAHNE 04 // TEKİLLİK',
-      title: 'ALAN GENİŞLETMESİ',
-      sub: 'FLAMM PARABOLOİDİ · RK2 SAPAN',
-      button: 'ALANI PARÇALA',
-      whisper: 'RK2 YÖRÜNGE NİŞANI İÇİN MERKEZİ SÜRÜKLE · FIRLATMAK İÇİN DOKUN',
+      title: 'OLAY UFKU',
+      sub: 'Schwarzschild metriği ve RK2 yörünge sapanı',
+      button: 'Ufku çökert',
+      whisper: 'Yörünge nişanı için merkezi sürükle · Fırlatmak için dokun',
     },
     ch5: {
-      stamp: 'SAHNE 05 // DENGE',
+      footnote: 'İstanbul · Sistemler, AI ve Grafik',
       title: 'CARBONIBON',
-      github: 'GITHUB',
-      copy: 'HANDLE KOPYALA',
-      copied: '@CARBONIBON KOPYALANDI',
-      replay: 'BAŞA DÖN',
+      github: 'GitHub',
+      copy: 'Kullanıcı adını kopyala',
+      copied: '@carbonibon kopyalandı',
+      replay: 'Başa dön',
     },
   },
 }

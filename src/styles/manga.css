@@ -108,14 +108,8 @@
   padding: calc(1rem + env(safe-area-inset-top, 0px)) var(--gutter) 1rem;
 }
 
-.chrome__brand-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  pointer-events: auto;
-}
-
 .chrome__brand {
+  pointer-events: auto;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-weight: 500;
@@ -124,16 +118,6 @@
   text-transform: uppercase;
   padding: 0.35rem 0;
   text-shadow: 0 2px 14px rgba(4, 4, 5, 0.95);
-}
-
-.chrome__tag {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.16em;
-  color: var(--silver);
-  border-left: 1px solid var(--rule-strong);
-  padding-left: 0.65rem;
-  font-weight: 500;
 }
 
 .chrome__controls {
@@ -177,12 +161,44 @@
   user-select: none;
 }
 
+/* Lusion-inspired corner crop marks */
+.crop-mark {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--paper);
+  opacity: 0.26;
+  user-select: none;
+  pointer-events: none;
+}
+
+.crop-mark--tl {
+  top: calc(3.85rem + env(safe-area-inset-top, 0px));
+  left: var(--gutter);
+}
+
+.crop-mark--tr {
+  top: calc(3.85rem + env(safe-area-inset-top, 0px));
+  right: var(--gutter);
+}
+
+.crop-mark--bl {
+  bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  left: var(--gutter);
+}
+
+.crop-mark--br {
+  bottom: calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  right: var(--gutter);
+}
+
 .chrome__rail {
   position: absolute;
   right: max(0.85rem, calc(var(--gutter) * 0.45));
   top: 50%;
   transform: translateY(-50%);
-  width: 2px;
+  width: 1px;
   height: 112px;
   background: rgba(242, 241, 236, 0.16);
 }
@@ -202,7 +218,7 @@
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.7rem;
   pointer-events: auto;
   transition: opacity 0.25s ease;
 }
@@ -227,7 +243,7 @@
 
 .chrome__chap-btn::before {
   content: '';
-  width: 10px;
+  width: 8px;
   height: 1px;
   background: currentColor;
   transition: width 0.25s ease;
@@ -239,7 +255,19 @@
 }
 
 .chrome__chap-btn.is-active::before {
-  width: 20px;
+  width: 18px;
+}
+
+.chrome__chap-label {
+  opacity: 0;
+  transform: translate3d(-4px, 0, 0);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.chrome__chap-btn:hover .chrome__chap-label,
+.chrome__chap-btn.is-active .chrome__chap-label {
+  opacity: 0.85;
+  transform: translate3d(0, 0, 0);
 }
 
 /* Frameless Chapter Overlays */
@@ -440,10 +468,30 @@
   color: var(--silver);
 }
 
-/* ACT 03 FRAMELESS OBELISK EDITORIAL (ZERO BOXED WRAPPER) */
+/* WORLD 2 FRAMELESS SPECIMEN SANCTUARY + 3D LEADER SVG */
 .ch3 {
   display: flex;
   align-items: center;
+}
+
+.specimen-leader {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.specimen-leader__line {
+  fill: none;
+  stroke: rgba(242, 241, 236, 0.58);
+  stroke-width: 1;
+}
+
+.specimen-leader__node {
+  fill: var(--paper);
 }
 
 .ch3__editorial {
@@ -462,7 +510,6 @@
   border-right: 1.5px solid var(--paper);
   text-align: right;
   align-items: flex-end;
-  background: radial-gradient(circle at 100% 50%, rgba(4, 4, 5, 0.72) 0%, rgba(4, 4, 5, 0) 78%);
 }
 
 .ch3__editorial--left {
@@ -472,7 +519,6 @@
   border-left: 1.5px solid var(--paper);
   text-align: left;
   align-items: flex-start;
-  background: radial-gradient(circle at 0% 50%, rgba(4, 4, 5, 0.72) 0%, rgba(4, 4, 5, 0) 78%);
 }
 
 .ch3__code {
@@ -780,8 +826,9 @@
     padding-inline: 1rem;
   }
 
-  .chrome__tag,
-  .chrome__chapters {
+  .chrome__chapters,
+  .crop-mark,
+  .specimen-leader {
     display: none;
   }
 

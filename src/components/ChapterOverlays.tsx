@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MangaCopy } from '../content/copy'
 import { worldState } from '../engine/store'
 import type { ArchiveIndex, ChapterIndex } from '../engine/store'
+import { ORDER, onFrame } from '../engine/ticker'
 
 interface ChapterOverlaysProps {
   copy: MangaCopy
@@ -34,6 +35,10 @@ export function ChapterOverlays({
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLElement | null>(null)
+  const leaderSvgRef = useRef<SVGSVGElement | null>(null)
+  const leaderLineRef = useRef<SVGPolylineElement | null>(null)
+  const leaderDotRef = useRef<SVGRectElement | null>(null)
+  const editorialRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -43,7 +48,58 @@ export function ChapterOverlays({
     }
   }, [])
 
-  // GSAP reveal choreographed inside scoped gsap.context (never stalls mid-clip on rapid scroll)
+  // Zero-GC Tempus RAF update driving the Igloo-style 3D Specimen SVG leader line directly on DOM
+  useEffect(() => {
+    const offUi = onFrame(() => {
+      const svg = leaderSvgRef.current
+      const poly = leaderLineRef.current
+      const dot = leaderDotRef.current
+      const edEl = editorialRef.current
+      if (!svg || !poly || !dot) return
+
+      const anchor = worldState.specimenAnchor
+      if (!anchor.visible || inspectedArchive >= 0 || !edEl) {
+        svg.style.opacity = '0'
+        return
+      }
+
+      const rect = edEl.getBoundingClientRect()
+      if (rect.width <= 10 || rect.height <= 10) {
+        svg.style.opacity = '0'
+        return
+      }
+
+      const w = window.innerWidth
+      const h = window.innerHeight
+      const ax = Math.max(40, Math.min(w - 40, anchor.x))
+      const ay = Math.max(80, Math.min(h - 80, anchor.y))
+
+      const endX = anchor.side === 'right' ? rect.left - 18 : rect.right + 18
+      const endY = rect.top + rect.height * 0.36
+
+      if (
+        (anchor.side === 'right' && ax >= endX - 24) ||
+        (anchor.side === 'left' && ax <= endX + 24)
+      ) {
+        svg.style.opacity = '0'
+        return
+      }
+
+      const elbowGap = Math.max(18, Math.min(68, Math.abs(endX - ax) * 0.35))
+      const midX = anchor.side === 'right'
+        ? Math.min(ax + elbowGap, endX - 18)
+        : Math.max(ax - elbowGap, endX + 18)
+
+      poly.setAttribute('points', `${ax.toFixed(1)},${ay.toFixed(1)} ${midX.toFixed(1)},${endY.toFixed(1)} ${endX.toFixed(1)},${endY.toFixed(1)}`)
+      dot.setAttribute('x', (ax - 3).toFixed(1))
+      dot.setAttribute('y', (ay - 3).toFixed(1))
+      svg.style.opacity = '1'
+    }, ORDER.UI)
+
+    return offUi
+  }, [inspectedArchive])
+
+  // GSAP reveal inside scoped gsap.context
   useEffect(() => {
     const el = stageRef.current
     if (!el || worldState.reducedMotion) return
@@ -89,14 +145,13 @@ export function ChapterOverlays({
 
   return (
     <main ref={stageRef} id="main-content" className="chapter-stage">
-      {/* ACT 01: THE INKWELL */}
+      {/* WORLD 0: SCULPTURAL CORE */}
       <section className={`chapter-layer ch1 ${showCh1 ? 'is-visible' : ''}`} aria-hidden={!showCh1}>
         <div className="ch1__row">
           <div>
-            <div className="ch1__stamps" data-reveal>
-              <span className="ch1__stamp">{copy.ch1.stamp}</span>
-              <span className="ch1__jp">{copy.ch1.jpStamp}</span>
-            </div>
+            <span className="ch1__jp" data-reveal>
+              {copy.ch1.jpStamp}
+            </span>
             <h1 className="ch1__title" data-reveal>
               {copy.ch1.title}
             </h1>
@@ -111,11 +166,8 @@ export function ChapterOverlays({
         </div>
       </section>
 
-      {/* ACT 02: FRACTURE ENGINE (3D KineticTypography carries display title above core) */}
+      {/* WORLD 1: 4D MÖBIUS ABYSS */}
       <section className={`chapter-layer ch2 ${showCh2 ? 'is-visible' : ''}`} aria-hidden={!showCh2}>
-        <span className="ch2__tag" data-reveal>
-          {copy.ch2.chapterTag}
-        </span>
         <p className="ch2__line" data-reveal>
           {copy.ch2.line}
         </p>
@@ -124,16 +176,22 @@ export function ChapterOverlays({
         </span>
       </section>
 
-      {/* ACT 03: FRAMELESS OBELISK ARCHIVE (ZERO BOXED .ch3__caption) */}
+      {/* WORLD 2: OBSIDIAN SPECIMEN SANCTUARY + IGLOO-STYLE 3D LEADER LINE */}
       <section className={`chapter-layer ch3 ${showCh3 ? 'is-visible' : ''}`} aria-hidden={!showCh3}>
+        <svg ref={leaderSvgRef} className="specimen-leader" aria-hidden="true">
+          <polyline ref={leaderLineRef} points="0,0 0,0" className="specimen-leader__line" />
+          <rect ref={leaderDotRef} x="0" y="0" width="6" height="6" className="specimen-leader__node" />
+        </svg>
+
         {activeSpec && (
           <div
+            ref={editorialRef}
             className={`ch3__editorial ${
               activeSpec.index === 1 ? 'ch3__editorial--left' : 'ch3__editorial--right'
             }`}
           >
             <span className="ch3__code" data-reveal>
-              {activeSpec.code} // {copy.ch3.hint}
+              {activeSpec.code} — {copy.ch3.hint}
             </span>
             <h2 className="ch3__title" data-reveal>
               {activeSpec.title}
@@ -164,12 +222,9 @@ export function ChapterOverlays({
         )}
       </section>
 
-      {/* ACT 04: DOMAIN EXPANSION & RK2 SLINGSHOT */}
+      {/* WORLD 3: EVENT HORIZON & RK2 SLINGSHOT */}
       <section className={`chapter-layer ${showCh4 ? 'is-visible' : ''}`} aria-hidden={!showCh4}>
         <div className={`ch4-mudra ${domainExpanded ? 'is-hidden' : ''}`}>
-          <span className="ch2__tag" data-reveal>
-            {copy.ch4.chapterTag}
-          </span>
           <h2 className="ch4-mudra__title" data-reveal>
             {copy.ch4.title}
           </h2>
@@ -195,12 +250,12 @@ export function ChapterOverlays({
         )}
       </section>
 
-      {/* ACT 05: ECLIPSE MONOLITH */}
+      {/* FINALE: SILENT ECLIPSE EQUILIBRIUM */}
       <section className={`chapter-layer ch5 ${showCh5 ? 'is-visible' : ''}`} aria-hidden={!showCh5}>
         <div className="ch5__inner">
           <div>
             <p className="ch5__stamp" data-reveal>
-              {copy.ch5.stamp}
+              {copy.ch5.footnote}
             </p>
             <h2 className="ch5__title" data-reveal>
               {copy.ch5.title}

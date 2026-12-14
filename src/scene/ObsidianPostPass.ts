@@ -6,6 +6,7 @@ import {
   BRIGHT_EXTRACT_FRAG,
   OBSIDIAN_COMPOSITE_FRAG,
   OBSIDIAN_POST_VERT,
+  PORTAL_BLEND_FRAG,
 } from './shaders/obsidianPost.glsl'
 
 function createFullscreenTriangle(): THREE.BufferGeometry {
@@ -17,7 +18,9 @@ function createFullscreenTriangle(): THREE.BufferGeometry {
 
 export class ObsidianPostPass {
   readonly isFloat: boolean
-  readonly sceneTarget: THREE.WebGLRenderTarget
+  readonly worldTargetA: THREE.WebGLRenderTarget
+  readonly worldTargetB: THREE.WebGLRenderTarget
+  private readonly compositeSceneTarget: THREE.WebGLRenderTarget
   private readonly bloomA: THREE.WebGLRenderTarget
   private readonly bloomB: THREE.WebGLRenderTarget
 
@@ -26,6 +29,7 @@ export class ObsidianPostPass {
   private readonly triGeo: THREE.BufferGeometry
   private readonly triMesh: THREE.Mesh
 
+  private readonly portalBlendMat: THREE.RawShaderMaterial
   private readonly brightMat: THREE.RawShaderMaterial
   private readonly blurMat: THREE.RawShaderMaterial
   private readonly compositeMat: THREE.RawShaderMaterial
@@ -49,7 +53,7 @@ export class ObsidianPostPass {
     this.bloomW = Math.max(1, Math.floor(w * 0.25))
     this.bloomH = Math.max(1, Math.floor(h * 0.25))
 
-    this.sceneTarget = new THREE.WebGLRenderTarget(w, h, {
+    const worldOpts: THREE.RenderTargetOptions = {
       type: texType,
       format: THREE.RGBAFormat,
       minFilter: THREE.LinearFilter,
@@ -57,7 +61,20 @@ export class ObsidianPostPass {
       depthBuffer: true,
       stencilBuffer: false,
       generateMipmaps: false,
-    })
+    }
+    this.worldTargetA = new THREE.WebGLRenderTarget(w, h, worldOpts)
+    this.worldTargetB = new THREE.WebGLRenderTarget(w, h, worldOpts)
+
+    const flatOpts: THREE.RenderTargetOptions = {
+      type: texType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+      generateMipmaps: false,
+    }
+    this.compositeSceneTarget = new THREE.WebGLRenderTarget(w, h, flatOpts)
 
     const bloomOpts: THREE.RenderTargetOptions = {
       type: texType,
@@ -73,6 +90,25 @@ export class ObsidianPostPass {
 
     this.triGeo = createFullscreenTriangle()
 
+    this.portalBlendMat = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: OBSIDIAN_POST_VERT,
+      fragmentShader: PORTAL_BLEND_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uWorldA: { value: this.worldTargetA.texture },
+        uWorldB: { value: this.worldTargetB.texture },
+        uFluidVel: { value: fluidVelTex },
+        uFluidDye: { value: fluidDyeTex },
+        uResolution: { value: new THREE.Vector2(w, h) },
+        uProgress: { value: 0 },
+        uType: { value: 0 },
+        uTime: { value: 0 },
+        uFluidSignedMode: { value: fluidSignedMode },
+      },
+    })
+
     this.brightMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: OBSIDIAN_POST_VERT,
@@ -80,7 +116,7 @@ export class ObsidianPostPass {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        uSceneTex: { value: this.sceneTarget.texture },
+        uSceneTex: { value: this.worldTargetA.texture },
       },
     })
 
@@ -104,7 +140,7 @@ export class ObsidianPostPass {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        uSceneTex: { value: this.sceneTarget.texture },
+        uSceneTex: { value: this.worldTargetA.texture },
         uBloomTex: { value: this.bloomA.texture },
         uFluidVel: { value: fluidVelTex },
         uFluidDye: { value: fluidDyeTex },
@@ -129,7 +165,7 @@ export class ObsidianPostPass {
   }
 
   prewarm(renderer: THREE.WebGLRenderer, scratchTarget: THREE.WebGLRenderTarget): void {
-    const mats = [this.brightMat, this.blurMat, this.compositeMat]
+    const mats = [this.portalBlendMat, this.brightMat, this.blurMat, this.compositeMat]
     for (let i = 0; i < mats.length; i++) {
       this.triMesh.material = mats[i]!
       renderer.setRenderTarget(scratchTarget)
@@ -144,15 +180,21 @@ export class ObsidianPostPass {
     this.bloomW = Math.max(1, Math.floor(w * 0.25))
     this.bloomH = Math.max(1, Math.floor(h * 0.25))
 
-    this.sceneTarget.setSize(w, h)
+    this.worldTargetA.setSize(w, h)
+    this.worldTargetB.setSize(w, h)
+    this.compositeSceneTarget.setSize(w, h)
     this.bloomA.setSize(this.bloomW, this.bloomH)
     this.bloomB.setSize(this.bloomW, this.bloomH)
+
+    ;(this.portalBlendMat.uniforms.uResolution!.value as THREE.Vector2).set(w, h)
     ;(this.blurMat.uniforms.uTexelSize!.value as THREE.Vector2).set(1 / this.bloomW, 1 / this.bloomH)
     ;(this.compositeMat.uniforms.uResolution!.value as THREE.Vector2).set(w, h)
   }
 
   render(
     renderer: THREE.WebGLRenderer,
+    transitionProgress: number,
+    transitionType: 0 | 1 | 2,
     timeSec: number,
     velocity: number,
     slashPulse: number,
@@ -168,6 +210,23 @@ export class ObsidianPostPass {
     fluidDyeTex: THREE.Texture,
     mode: VisualMode,
   ): void {
+    let activeTex = this.worldTargetA.texture
+
+    if (transitionProgress > 0.001) {
+      const pu = this.portalBlendMat.uniforms
+      pu.uFluidVel!.value = fluidVelTex
+      pu.uFluidDye!.value = fluidDyeTex
+      pu.uProgress!.value = transitionProgress
+      pu.uType!.value = transitionType
+      pu.uTime!.value = timeSec
+
+      this.triMesh.material = this.portalBlendMat
+      renderer.setRenderTarget(this.compositeSceneTarget)
+      renderer.render(this.postScene, this.postCamera)
+      activeTex = this.compositeSceneTarget.texture
+    }
+
+    this.brightMat.uniforms.uSceneTex!.value = activeTex
     this.triMesh.material = this.brightMat
     renderer.setRenderTarget(this.bloomA)
     renderer.render(this.postScene, this.postCamera)
@@ -185,6 +244,7 @@ export class ObsidianPostPass {
 
     this.triMesh.material = this.compositeMat
     const u = this.compositeMat.uniforms
+    u.uSceneTex!.value = activeTex
     u.uFluidVel!.value = fluidVelTex
     u.uFluidDye!.value = fluidDyeTex
     u.uTime!.value = timeSec
@@ -203,10 +263,13 @@ export class ObsidianPostPass {
   }
 
   dispose(): void {
-    this.sceneTarget.dispose()
+    this.worldTargetA.dispose()
+    this.worldTargetB.dispose()
+    this.compositeSceneTarget.dispose()
     this.bloomA.dispose()
     this.bloomB.dispose()
     this.triGeo.dispose()
+    this.portalBlendMat.dispose()
     this.brightMat.dispose()
     this.blurMat.dispose()
     this.compositeMat.dispose()

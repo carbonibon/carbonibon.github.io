@@ -11,7 +11,7 @@ import type { ScrollController } from './engine/scroll'
 import { resetDomainForReplay, triggerDomainExpansion, worldState } from './engine/store'
 import type { ArchiveIndex, ChapterIndex, VisualMode } from './engine/store'
 
-const CHAPTER_JUMP = [0, 0.32, 0.49, 0.85, 0.98] as const
+const CHAPTER_JUMP = [0, 0.35, 0.545, 0.86, 0.98] as const
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
@@ -81,8 +81,8 @@ export function App() {
   const handleExpandDomain = useCallback(() => {
     triggerDomainExpansion()
     setDomainExpanded(true)
-    if (worldState.scrollProgress < 0.82) {
-      scrollRef.current?.scrollToProgress(0.85)
+    if (worldState.scrollProgress < 0.84) {
+      scrollRef.current?.scrollToProgress(0.86)
     }
   }, [])
 

@@ -54,11 +54,11 @@ void main() {
   vec2 vel = decodeVel(texture(uFluidVel, screenUv).xy);
   float dye = texture(uFluidDye, screenUv).r;
 
-  // Fluid shear + wave distortion driving analytical Jacobian caustics
+  // Fluid shear + subtle wave distortion driving analytical Jacobian caustics
   vec2 waveOff = vec2(
-    sin(vUv.y * 16.0 + uTime * 1.8),
-    cos(vUv.x * 11.0 - uTime * 1.3)
-  ) * (0.007 + dye * 0.018);
+    sin(vUv.y * 14.0 + uTime * 1.4),
+    cos(vUv.x * 10.0 - uTime * 1.1)
+  ) * (0.0035 + dye * 0.016);
 
   vec2 warpedUv = clamp(vUv + vel * 0.024 + waveOff, vec2(0.002), vec2(0.998));
 

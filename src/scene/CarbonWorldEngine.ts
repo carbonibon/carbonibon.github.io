@@ -1,19 +1,15 @@
 import * as THREE from 'three'
 import type { Lang } from '../content/copy'
 import { triggerImpact, triggerSlash, worldState } from '../engine/store'
-import type { ArchiveIndex, CarbonDebugSnapshot } from '../engine/store'
+import type { ArchiveIndex, CarbonDebugSnapshot, WorldIndex } from '../engine/store'
 import { ORDER, onFrame } from '../engine/ticker'
+import { CinemaCameraRig } from './CinemaCameraRig'
 import { InkFluidSim } from './InkFluidSim'
 import { ObsidianPostPass } from './ObsidianPostPass'
-import { WorldCameraRig } from './WorldCameraRig'
-import { ArtifactPrisms } from './world/ArtifactPrisms'
-import { BlackHoleSingularity } from './world/BlackHoleSingularity'
-import { CarbonHorizon } from './world/CarbonHorizon'
-import { DomainPortal } from './world/DomainPortal'
-import { InkReliefMonolith } from './world/InkReliefMonolith'
-import { KineticTypography } from './world/KineticTypography'
-import { ShardSwarm } from './world/ShardSwarm'
-import { SlingshotComets } from './world/SlingshotComets'
+import { EventHorizonWorld } from './world/EventHorizonWorld'
+import { MobiusAbyssWorld } from './world/MobiusAbyssWorld'
+import { SculpturalCoreWorld } from './world/SculpturalCoreWorld'
+import { SpecimenSanctuaryWorld } from './world/SpecimenSanctuaryWorld'
 
 export interface CarbonEngineCallbacks {
   onLoadProgress?: (progress: number) => void
@@ -32,23 +28,22 @@ const STREAM_URLS = [
   '/manga/domain_hand.webp',
 ] as const
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(edge1 - edge0, 1e-5)))
+  return t * t * (3 - 2 * t)
+}
+
 export class CarbonWorldEngine {
   private readonly canvas: HTMLCanvasElement
   private readonly renderer: THREE.WebGLRenderer
-  private readonly scene = new THREE.Scene()
-  private readonly camera: THREE.PerspectiveCamera
-  private readonly cameraRig = new WorldCameraRig()
+  private readonly cameraRig = new CinemaCameraRig()
 
   private readonly fluidSim: InkFluidSim
   private readonly post: ObsidianPostPass
-  private readonly horizon: CarbonHorizon
-  private readonly monolith: InkReliefMonolith
-  private readonly shardSwarm: ShardSwarm
-  private readonly kineticType: KineticTypography
-  private readonly prisms: ArtifactPrisms
-  private readonly domainPortal: DomainPortal
-  private readonly blackHole: BlackHoleSingularity
-  private readonly comets: SlingshotComets
+  private readonly world0: SculpturalCoreWorld
+  private readonly world1: MobiusAbyssWorld
+  private readonly world2: SpecimenSanctuaryWorld
+  private readonly world3: EventHorizonWorld
 
   private readonly placeholderTex: THREE.DataTexture
   private readonly loadedTextures: THREE.Texture[] = []
@@ -61,6 +56,7 @@ export class CarbonWorldEngine {
   private readonly scratchVec = new THREE.Vector3()
   private readonly scratchDir = new THREE.Vector3()
   private readonly scratchWellScreen = new THREE.Vector3()
+  private readonly anchorScratch = { x: 0, y: 0 }
   private readonly debugSnapshot: CarbonDebugSnapshot
 
   private readonly unsubCam: () => void
@@ -93,9 +89,7 @@ export class CarbonWorldEngine {
       premultipliedAlpha: false,
     })
     this.renderer.autoClear = true
-    this.renderer.setClearColor(0x050507, 1)
-
-    this.camera = new THREE.PerspectiveCamera(46, 1, 0.2, 230)
+    this.renderer.setClearColor(0x040406, 1)
 
     this.fluidSim = new InkFluidSim(this.renderer, this.isMobile)
 
@@ -116,53 +110,43 @@ export class CarbonWorldEngine {
     this.placeholderTex = new THREE.DataTexture(new Uint8Array([12, 12, 16, 255]), 1, 1, THREE.RGBAFormat)
     this.placeholderTex.needsUpdate = true
 
-    this.horizon = new CarbonHorizon(this.fluidSim.dyeTexture)
-    this.monolith = new InkReliefMonolith(
-      this.placeholderTex,
-      this.fluidSim.velocityTexture,
-      this.fluidSim.dyeTexture,
-      this.fluidSim.signedMode,
-    )
-    this.shardSwarm = new ShardSwarm(
+    this.world0 = new SculpturalCoreWorld(
       this.placeholderTex,
       this.fluidSim.velocityTexture,
       this.fluidSim.dyeTexture,
       this.fluidSim.signedMode,
       this.isMobile,
     )
-    this.kineticType = new KineticTypography(
+    this.world1 = new MobiusAbyssWorld(
+      this.placeholderTex,
       this.fluidSim.velocityTexture,
       this.fluidSim.dyeTexture,
       this.fluidSim.signedMode,
+      this.isMobile,
     )
-    this.prisms = new ArtifactPrisms(
+    this.world2 = new SpecimenSanctuaryWorld(
       [this.placeholderTex, this.placeholderTex, this.placeholderTex],
       this.fluidSim.velocityTexture,
       this.fluidSim.dyeTexture,
       this.fluidSim.signedMode,
-    )
-    this.domainPortal = new DomainPortal(this.placeholderTex, this.fluidSim.dyeTexture)
-    this.blackHole = new BlackHoleSingularity(
       this.isMobile,
-      this.fluidSim.dyeTexture,
-      this.fluidSim.velocityTexture,
-      this.fluidSim.signedMode,
     )
-    this.comets = new SlingshotComets()
-
-    this.scene.add(
-      this.horizon.group,
-      this.monolith.group,
-      this.shardSwarm.group,
-      this.kineticType.mesh,
-      this.prisms.group,
-      this.domainPortal.mesh,
-      this.blackHole.mesh,
-      this.comets.group,
+    this.world3 = new EventHorizonWorld(
+      this.placeholderTex,
+      this.fluidSim.velocityTexture,
+      this.fluidSim.dyeTexture,
+      this.fluidSim.signedMode,
+      this.isMobile,
     )
 
     this.debugSnapshot = {
       drawCalls: 0,
+      activeWorld: 0,
+      transitionProgress: 0,
+      cameraFov: 44,
+      cameraX: 0,
+      cameraY: 0,
+      cameraZ: 8.6,
       canvasWidth: 0,
       canvasHeight: 0,
       cssWidth: initW,
@@ -182,21 +166,9 @@ export class CarbonWorldEngine {
     }
     window.__CARBON_DEBUG__ = this.debugSnapshot
 
-    // Forced resize at end of constructor ensures canvas never initializes at 300x150
+    // Forced resize at end of constructor guarantees full-res framebuffer allocation
     this.resize(true)
-    this.cameraRig.update(
-      this.camera,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      0,
-      0,
-      worldState.reducedMotion,
-      0.016,
-      true,
-    )
+    this.updateAllWorldCameras(0.016, 0, true)
 
     // Priority Boot: wait ONLY on cover_architect.webp + 1x1 scratch FBO PSO pre-warm
     this.bootAssetsAndPrewarm()
@@ -212,13 +184,14 @@ export class CarbonWorldEngine {
     this.unsubCam = onFrame((timeMs, deltaMs) => {
       if (this.disposed || this.contextLost) return
       const dtSec = Math.min(deltaMs * 0.001, 0.05)
+      const camDtSec = Math.min(deltaMs * 0.001, 0.16)
       const timeSec = timeMs * 0.001
 
       const pDamp = 1 - Math.pow(1 - 0.14, dtSec * 60)
       worldState.smoothPointerX += (worldState.pointerX - worldState.smoothPointerX) * pDamp
       worldState.smoothPointerY += (worldState.pointerY - worldState.smoothPointerY) * pDamp
 
-      // Act II Hold 3D Gravity Well detection (zero-GC ray-plane intersection)
+      // World 1 Hold 3D Gravity Well detection
       if (
         worldState.pointerDown &&
         !this.downInsideUi &&
@@ -244,34 +217,56 @@ export class CarbonWorldEngine {
             : 0
       }
 
-      this.cameraRig.update(
-        this.camera,
-        worldState.smoothScroll,
-        worldState.smoothVelocity,
-        worldState.smoothPointerX,
-        worldState.smoothPointerY,
-        worldState.inspectedArchive,
-        worldState.shakeIntensity,
-        timeSec,
-        worldState.reducedMotion,
-        dtSec,
-      )
+      this.updateAllWorldCameras(camDtSec, timeSec, false)
     }, ORDER.CAMERA)
 
     this.unsubRender = onFrame((timeMs, deltaMs) => {
       if (this.disposed || this.contextLost) return
       const dtSec = Math.min(deltaMs * 0.001, 0.05)
       const timeSec = timeMs * 0.001
-      const isPortrait = this.camera.aspect < 0.85
+      const s = worldState.smoothScroll
+      const isPortrait = this.world0.camera.aspect < 0.85
 
-      // 1. Step Navier-Stokes Fluid Engine
-      const vortexStrength = Math.max(0, Math.min(1, (worldState.smoothScroll - 0.70) / 0.14))
+      // 1. Determine active world pair & Dual-FBO optical transition factor
+      let worldAIdx: WorldIndex = 0
+      let worldBIdx: WorldIndex | null = null
+      let transP = 0
+      let transType: 0 | 1 | 2 = 0
+
+      if (s < 0.21) {
+        worldAIdx = 0
+      } else if (s < 0.29) {
+        worldAIdx = 0
+        worldBIdx = 1
+        transP = smoothstep(0.21, 0.29, s)
+        transType = 0
+      } else if (s < 0.445) {
+        worldAIdx = 1
+      } else if (s < 0.515) {
+        worldAIdx = 1
+        worldBIdx = 2
+        transP = smoothstep(0.445, 0.515, s)
+        transType = 1
+      } else if (s < 0.745) {
+        worldAIdx = 2
+      } else if (s < 0.815) {
+        worldAIdx = 2
+        worldBIdx = 3
+        transP = smoothstep(0.745, 0.815, s)
+        transType = 2
+      } else {
+        worldAIdx = 3
+      }
+      worldState.transitionProgress = transP
+
+      // 2. Step Navier-Stokes Fluid Engine
+      const vortexStrength = Math.max(0, Math.min(1, (s - 0.74) / 0.14))
       let wellU = 0.5
       let wellV = 0.5
       if (worldState.gravityWellStrength > 0.01) {
         this.scratchWellScreen
           .set(worldState.gravityWellX, worldState.gravityWellY, worldState.gravityWellZ)
-          .project(this.camera)
+          .project(this.world1.camera)
         wellU = Math.min(0.95, Math.max(0.05, this.scratchWellScreen.x * 0.5 + 0.5))
         wellV = Math.min(0.95, Math.max(0.05, this.scratchWellScreen.y * 0.5 + 0.5))
       }
@@ -289,110 +284,116 @@ export class CarbonWorldEngine {
       const dyeTex = this.fluidSim.dyeTexture
       const velTex = this.fluidSim.velocityTexture
 
-      // 2. Update 5 Continuous World Acts
-      this.horizon.update(
-        this.camera,
-        dyeTex,
-        timeSec,
-        worldState.smoothScroll,
-        worldState.gravityWellX,
-        worldState.gravityWellY,
-        worldState.gravityWellZ,
-        worldState.gravityWellStrength,
-      )
+      // 3. Update active worlds & render into Dual-FBO targets (1 world settled, 2 worlds in seams)
+      const renderWorld = (idx: WorldIndex, target: THREE.WebGLRenderTarget): number => {
+        if (idx === 0) {
+          this.world0.update(
+            velTex,
+            dyeTex,
+            s,
+            worldState.smoothPointerX,
+            worldState.smoothPointerY,
+            timeSec,
+            worldState.cleaveAmount,
+            worldState.slashAngle,
+            isPortrait,
+          )
+          this.renderer.setRenderTarget(target)
+          this.renderer.render(this.world0.scene, this.world0.camera)
+          return this.renderer.info.render.calls
+        }
+        if (idx === 1) {
+          this.world1.update(
+            velTex,
+            dyeTex,
+            s,
+            timeSec,
+            dtSec,
+            worldState.gravityWellActive,
+            worldState.gravityWellX,
+            worldState.gravityWellY,
+            worldState.gravityWellZ,
+            worldState.gravityWellStrength,
+            isPortrait,
+          )
+          this.renderer.setRenderTarget(target)
+          this.renderer.render(this.world1.scene, this.world1.camera)
+          return this.renderer.info.render.calls
+        }
+        if (idx === 2) {
+          const focusIdx: ArchiveIndex =
+            worldState.inspectedArchive >= 0 ? worldState.inspectedArchive : worldState.focusedArchive
+          this.world2.update(
+            velTex,
+            dyeTex,
+            worldState.smoothPointerX,
+            worldState.smoothPointerY,
+            timeSec,
+            focusIdx,
+            worldState.prismAngles,
+            isPortrait,
+          )
+          this.renderer.setRenderTarget(target)
+          this.renderer.render(this.world2.scene, this.world2.camera)
+          return this.renderer.info.render.calls
+        }
+        this.world3.update(
+          velTex,
+          dyeTex,
+          s,
+          worldState.smoothPointerX,
+          worldState.smoothPointerY,
+          timeSec,
+          dtSec,
+          worldState.domainTriggered,
+          worldState.aimStrength,
+          isPortrait,
+        )
+        this.renderer.setRenderTarget(target)
+        this.renderer.render(this.world3.scene, this.world3.camera)
+        return this.renderer.info.render.calls
+      }
 
-      this.monolith.update(
-        this.camera,
-        velTex,
-        dyeTex,
-        worldState.smoothScroll,
-        worldState.smoothPointerX,
-        worldState.smoothPointerY,
-        timeSec,
-        worldState.cleaveAmount,
-        worldState.slashPulse,
-        isPortrait,
-      )
+      let sceneDrawCalls = renderWorld(worldAIdx, this.post.worldTargetA)
+      if (worldBIdx !== null && transP > 0.001) {
+        sceneDrawCalls += renderWorld(worldBIdx, this.post.worldTargetB)
+      }
 
-      this.shardSwarm.update(
-        this.camera,
-        velTex,
-        dyeTex,
-        worldState.smoothScroll,
-        timeSec,
-        dtSec,
-        worldState.cleaveAmount,
-        worldState.gravityWellActive,
-        worldState.gravityWellX,
-        worldState.gravityWellY,
-        worldState.gravityWellZ,
-        worldState.gravityWellStrength,
-        isPortrait,
-      )
+      // 4. Project Igloo-style 3D Specimen Anchor into CSS coords when in World 2
+      const activeSpecIdx = worldState.focusedArchive
+      if (
+        !isPortrait &&
+        worldAIdx === 2 &&
+        worldState.activeChapter === 2 &&
+        worldState.inspectedArchive < 0 &&
+        activeSpecIdx >= 0 &&
+        transP < 0.35
+      ) {
+        const side: 'left' | 'right' = activeSpecIdx === 1 ? 'left' : 'right'
+        const ok = this.world2.getSpecimenScreenAnchor(
+          activeSpecIdx,
+          this.widthCss,
+          this.heightCss,
+          side,
+          this.anchorScratch,
+        )
+        worldState.specimenAnchor.visible = ok
+        worldState.specimenAnchor.index = activeSpecIdx
+        worldState.specimenAnchor.side = side
+        if (ok) {
+          worldState.specimenAnchor.x = this.anchorScratch.x
+          worldState.specimenAnchor.y = this.anchorScratch.y
+        }
+      } else {
+        worldState.specimenAnchor.visible = false
+        worldState.specimenAnchor.index = -1
+      }
 
-      this.kineticType.update(
-        this.camera,
-        velTex,
-        dyeTex,
-        worldState.smoothScroll,
-        timeSec,
-        isPortrait,
-      )
-
-      const focusIdx: ArchiveIndex =
-        worldState.inspectedArchive >= 0 ? worldState.inspectedArchive : worldState.focusedArchive
-      this.prisms.update(
-        this.camera,
-        velTex,
-        dyeTex,
-        worldState.smoothScroll,
-        worldState.smoothPointerX,
-        worldState.smoothPointerY,
-        timeSec,
-        focusIdx,
-        worldState.prismAngles,
-        isPortrait,
-      )
-
-      this.domainPortal.update(
-        this.camera,
-        dyeTex,
-        worldState.smoothScroll,
-        worldState.smoothPointerX,
-        worldState.smoothPointerY,
-        timeSec,
-        dtSec,
-        worldState.domainTriggered,
-        isPortrait,
-      )
-
-      this.blackHole.update(
-        this.camera,
-        dyeTex,
-        velTex,
-        timeSec,
-        worldState.smoothScroll,
-        worldState.domainTriggered,
-        worldState.smoothPointerX,
-        worldState.smoothPointerY,
-        dtSec,
-      )
-
-      this.comets.update(
-        worldState.smoothScroll,
-        timeSec,
-        dtSec,
-        worldState.domainTriggered,
-        worldState.aimStrength,
-      )
-
-      // 3. Render 3D Chamber -> Obsidian Post-Pass
-      this.renderer.setRenderTarget(this.post.sceneTarget)
-      this.renderer.render(this.scene, this.camera)
-      const sceneDrawCalls = this.renderer.info.render.calls
-
+      // 5. Dual-FBO Optical Portal + Bloom + Film Composite
       this.post.render(
         this.renderer,
+        transP,
+        transType,
         timeSec,
         worldState.smoothVelocity,
         worldState.slashPulse,
@@ -409,27 +410,56 @@ export class CarbonWorldEngine {
         worldState.visualMode,
       )
 
-      // 4. Update read-only debug snapshot (zero allocations)
+      // 6. Update read-only debug telemetry (zero allocations)
+      const camRef = this.getCameraForWorld(worldState.activeWorld)
       this.debugSnapshot.drawCalls = sceneDrawCalls
+      this.debugSnapshot.activeWorld = worldState.activeWorld
+      this.debugSnapshot.transitionProgress = transP
+      this.debugSnapshot.cameraFov = camRef.fov
+      this.debugSnapshot.cameraX = camRef.position.x
+      this.debugSnapshot.cameraY = camRef.position.y
+      this.debugSnapshot.cameraZ = camRef.position.z
       this.debugSnapshot.canvasWidth = this.canvas.width
       this.debugSnapshot.canvasHeight = this.canvas.height
       this.debugSnapshot.cssWidth = this.widthCss
       this.debugSnapshot.cssHeight = this.heightCss
       this.debugSnapshot.dpr = this.dpr
-      this.debugSnapshot.scroll = worldState.smoothScroll
+      this.debugSnapshot.scroll = s
       this.debugSnapshot.activeAct = worldState.activeChapter
       this.debugSnapshot.visualMode = worldState.visualMode
       this.debugSnapshot.lang = worldState.lang
       this.debugSnapshot.ready = worldState.ready
-      this.debugSnapshot.cometsActive = this.comets.activeCount
+      this.debugSnapshot.cometsActive = this.world3.comets.activeCount
       this.debugSnapshot.aimLock = worldState.aimLock
       this.debugSnapshot.cleaveAmount = worldState.cleaveAmount
       this.debugSnapshot.domainTriggered = worldState.domainTriggered
     }, ORDER.RENDER)
   }
 
+  private getCameraForWorld(idx: WorldIndex): THREE.PerspectiveCamera {
+    if (idx === 0) return this.world0.camera
+    if (idx === 1) return this.world1.camera
+    if (idx === 2) return this.world2.camera
+    return this.world3.camera
+  }
+
+  private updateAllWorldCameras(dtSec: number, timeSec: number, immediate: boolean): void {
+    const s = worldState.smoothScroll
+    const vel = worldState.smoothVelocity
+    const px = worldState.smoothPointerX
+    const py = worldState.smoothPointerY
+    const inspected = worldState.inspectedArchive
+    const shake = worldState.shakeIntensity
+    const reduced = worldState.reducedMotion
+
+    this.cameraRig.updateWorldCamera(0, this.world0.camera, s, vel, px, py, inspected, shake, timeSec, reduced, dtSec, immediate)
+    this.cameraRig.updateWorldCamera(1, this.world1.camera, s, vel, px, py, inspected, shake, timeSec, reduced, dtSec, immediate)
+    this.cameraRig.updateWorldCamera(2, this.world2.camera, s, vel, px, py, inspected, shake, timeSec, reduced, dtSec, immediate)
+    this.cameraRig.updateWorldCamera(3, this.world3.camera, s, vel, px, py, inspected, shake, timeSec, reduced, dtSec, immediate)
+  }
+
   setLang(lang: Lang): void {
-    this.kineticType.setLang(lang)
+    this.world1.setLang(lang)
   }
 
   private bootAssetsAndPrewarm(): void {
@@ -454,55 +484,10 @@ export class CarbonWorldEngine {
 
       this.fluidSim.prewarm(this.renderer, scratch)
       this.post.prewarm(this.renderer, scratch)
-
-      const prevState = [
-        this.monolith.slabMesh.visible,
-        this.monolith.gyroMesh.visible,
-        this.shardSwarm.coreMesh.visible,
-        this.shardSwarm.shardMesh.visible,
-        this.kineticType.mesh.visible,
-        this.prisms.prismGlassMesh.visible,
-        this.prisms.coreMeshes[0].visible,
-        this.prisms.coreMeshes[1].visible,
-        this.prisms.coreMeshes[2].visible,
-        this.domainPortal.mesh.visible,
-        this.blackHole.mesh.visible,
-        this.comets.cometsMesh.visible,
-        this.comets.aimLine.visible,
-      ] as const
-
-      this.monolith.slabMesh.visible = true
-      this.monolith.gyroMesh.visible = true
-      this.shardSwarm.coreMesh.visible = true
-      this.shardSwarm.shardMesh.visible = true
-      this.kineticType.mesh.visible = true
-      this.prisms.prismGlassMesh.visible = true
-      this.prisms.coreMeshes[0].visible = true
-      this.prisms.coreMeshes[1].visible = true
-      this.prisms.coreMeshes[2].visible = true
-      this.domainPortal.mesh.visible = true
-      this.blackHole.mesh.visible = true
-      this.comets.cometsMesh.visible = true
-      this.comets.aimLine.visible = true
-
-      this.renderer.compile(this.scene, this.camera)
-      this.renderer.setRenderTarget(scratch)
-      this.renderer.render(this.scene, this.camera)
-      this.renderer.setRenderTarget(null)
-
-      this.monolith.slabMesh.visible = prevState[0]
-      this.monolith.gyroMesh.visible = prevState[1]
-      this.shardSwarm.coreMesh.visible = prevState[2]
-      this.shardSwarm.shardMesh.visible = prevState[3]
-      this.kineticType.mesh.visible = prevState[4]
-      this.prisms.prismGlassMesh.visible = prevState[5]
-      this.prisms.coreMeshes[0].visible = prevState[6]
-      this.prisms.coreMeshes[1].visible = prevState[7]
-      this.prisms.coreMeshes[2].visible = prevState[8]
-      this.domainPortal.mesh.visible = prevState[9]
-      this.blackHole.mesh.visible = prevState[10]
-      this.comets.cometsMesh.visible = prevState[11]
-      this.comets.aimLine.visible = prevState[12]
+      this.world0.prewarm(this.renderer, scratch)
+      this.world1.prewarm(this.renderer, scratch)
+      this.world2.prewarm(this.renderer, scratch)
+      this.world3.prewarm(this.renderer, scratch)
 
       scratch.dispose()
 
@@ -513,12 +498,11 @@ export class CarbonWorldEngine {
 
     this.callbacks.onLoadProgress?.(0.25)
 
-    // Load cover_architect.webp with priority, warm PSOs immediately, stream remaining 5 asynchronously
     const coverTex = loader.load(
       '/manga/cover_architect.webp',
       () => {
         if (this.disposed) return
-        this.monolith.setCoverTexture(coverTex)
+        this.world0.setCoverTexture(coverTex)
         this.callbacks.onLoadProgress?.(0.75)
         runWarmup()
         streamRemaining()
@@ -537,11 +521,11 @@ export class CarbonWorldEngine {
       STREAM_URLS.forEach((url, idx) => {
         const tex = loader.load(url, () => {
           if (this.disposed) return
-          if (idx === 0) this.shardSwarm.setShatterTexture(tex)
-          else if (idx === 1) this.prisms.setPanelTexture(0, tex)
-          else if (idx === 2) this.prisms.setPanelTexture(1, tex)
-          else if (idx === 3) this.prisms.setPanelTexture(2, tex)
-          else if (idx === 4) this.domainPortal.setMudraTexture(tex)
+          if (idx === 0) this.world1.setShatterTexture(tex)
+          else if (idx === 1) this.world2.setPanelTexture(0, tex)
+          else if (idx === 2) this.world2.setPanelTexture(1, tex)
+          else if (idx === 3) this.world2.setPanelTexture(2, tex)
+          else if (idx === 4) this.world3.setMudraTexture(tex)
         })
         configureTex(tex)
       })
@@ -549,14 +533,15 @@ export class CarbonWorldEngine {
   }
 
   private updateGravityWellPosition(ndcX: number, ndcY: number): void {
-    this.scratchVec.set(ndcX, ndcY, 0.5).unproject(this.camera)
-    this.scratchDir.subVectors(this.scratchVec, this.camera.position).normalize()
-    const denom = Math.abs(this.scratchDir.y) > 0.08 ? this.scratchDir.y : -0.25
-    const tFloor = (-2.4 - this.camera.position.y) / denom
-    const dist = Math.max(4.0, Math.min(22.0, tFloor))
-    worldState.gravityWellX = Math.max(-8.0, Math.min(8.0, this.camera.position.x + this.scratchDir.x * dist))
-    worldState.gravityWellY = -2.4
-    worldState.gravityWellZ = Math.max(2.0, Math.min(18.0, this.camera.position.z + this.scratchDir.z * dist))
+    const cam = this.world1.camera
+    this.scratchVec.set(ndcX, ndcY, 0.5).unproject(cam)
+    this.scratchDir.subVectors(this.scratchVec, cam.position).normalize()
+    const targetZ = Math.max(2.0, cam.position.z - 8.5)
+    const denom = Math.abs(this.scratchDir.z) > 0.08 ? this.scratchDir.z : -0.8
+    const dist = Math.max(4.0, Math.min(20.0, (targetZ - cam.position.z) / denom))
+    worldState.gravityWellX = Math.max(-7.5, Math.min(7.5, cam.position.x + this.scratchDir.x * dist))
+    worldState.gravityWellY = Math.max(-4.5, Math.min(4.5, cam.position.y + this.scratchDir.y * dist))
+    worldState.gravityWellZ = targetZ
   }
 
   private readonly handleResize = (): void => {
@@ -578,10 +563,14 @@ export class CarbonWorldEngine {
 
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(this.widthCss, this.heightCss, false)
-    this.camera.aspect = this.widthCss / this.heightCss
-    this.camera.updateProjectionMatrix()
+    const aspect = this.widthCss / this.heightCss
 
-    this.fluidSim.setAspect(this.camera.aspect)
+    this.world0.setAspect(aspect)
+    this.world1.setAspect(aspect)
+    this.world2.setAspect(aspect)
+    this.world3.setAspect(aspect)
+
+    this.fluidSim.setAspect(aspect)
     this.post.resize(Math.floor(this.widthCss * this.dpr), Math.floor(this.heightCss * this.dpr))
   }
 
@@ -615,24 +604,24 @@ export class CarbonWorldEngine {
       )
     }
 
-    // Act IV Central Aim Arc Drag
+    // World 3 Central Aim Arc Drag
     if (worldState.aimLock) {
       worldState.aimCurrX = ndcX
       worldState.aimCurrY = ndcY
       const pull = Math.hypot(ndcX - worldState.aimStartX, ndcY - worldState.aimStartY)
       worldState.aimStrength = Math.min(1.0, Math.max(0.25, pull * 2.5))
-      this.comets.updateAimArc(
+      this.world3.comets.updateAimArc(
         worldState.aimStartX,
         worldState.aimStartY,
         ndcX,
         ndcY,
-        this.camera,
+        this.world3.camera,
         true,
       )
       return
     }
 
-    // Act III Prism Turntable Drag with exp(-lambda * dt) angular inertia
+    // World 2 Carved Specimen Turntable Drag with exp(-lambda * dt) angular inertia
     if (worldState.pointerDown && !this.downInsideUi && worldState.activeChapter === 2 && worldState.inspectedArchive < 0) {
       const fa = worldState.focusedArchive
       const targetIdx: 0 | 1 | 2 = fa === 0 || fa === 1 || fa === 2 ? fa : 0
@@ -661,7 +650,6 @@ export class CarbonWorldEngine {
 
     if (this.downInsideUi || worldState.inspectedArchive >= 0) return
 
-    // Seed an immediate ink impulse on press
     this.fluidSim.enqueueSplat(
       Math.min(0.99, Math.max(0.01, e.clientX / w)),
       Math.min(0.99, Math.max(0.01, 1 - e.clientY / h)),
@@ -671,7 +659,7 @@ export class CarbonWorldEngine {
       0.85,
     )
 
-    // Act IV Central Reticle Aim Lock (r < 0.38): temporarily locks Lenis until release
+    // World 3 Central Reticle Aim Lock (r < 0.38): temporarily locks Lenis until release
     if (worldState.activeChapter === 3 && worldState.domainTriggered && Math.hypot(ndcX, ndcY) < 0.38) {
       worldState.aimLock = true
       worldState.aimStartX = ndcX
@@ -679,7 +667,7 @@ export class CarbonWorldEngine {
       worldState.aimCurrX = ndcX
       worldState.aimCurrY = ndcY
       worldState.aimStrength = 0.45
-      this.comets.updateAimArc(ndcX, ndcY, ndcX, ndcY, this.camera, true)
+      this.world3.comets.updateAimArc(ndcX, ndcY, ndcX, ndcY, this.world3.camera, true)
       this.callbacks.onAimLockChange?.(true)
     }
   }
@@ -693,10 +681,10 @@ export class CarbonWorldEngine {
     if (worldState.aimLock) {
       const pull = Math.hypot(worldState.aimCurrX - worldState.aimStartX, worldState.aimCurrY - worldState.aimStartY)
       if (pull > 0.04) {
-        this.comets.fireAimedVolley()
+        this.world3.comets.fireAimedVolley()
       } else {
-        this.comets.updateAimArc(0, 0, 0, 0, this.camera, false)
-        this.comets.launchCometBurst(worldState.aimCurrX, worldState.aimCurrY, this.camera, 28)
+        this.world3.comets.updateAimArc(0, 0, 0, 0, this.world3.camera, false)
+        this.world3.comets.launchCometBurst(worldState.aimCurrX, worldState.aimCurrY, this.world3.camera, 28)
       }
       worldState.aimLock = false
       worldState.aimStrength = 0
@@ -728,7 +716,7 @@ export class CarbonWorldEngine {
         triggerSlash(x0, y0, x1, y1)
         this.callbacks.onSlash?.()
       } else if (worldState.activeChapter === 1) {
-        this.shardSwarm.triggerBlast(dx, -dy)
+        this.world1.shardSwarm.triggerBlast(dx, -dy)
         triggerImpact(0.48, 0.14)
       }
       return
@@ -739,10 +727,10 @@ export class CarbonWorldEngine {
       const ndcX = (e.clientX / Math.max(this.widthCss, 1)) * 2 - 1
       const ndcY = -((e.clientY / Math.max(this.heightCss, 1)) * 2 - 1)
 
-      if (worldState.smoothScroll >= 0.38 && worldState.smoothScroll <= 0.74) {
+      if (worldState.smoothScroll >= 0.48 && worldState.smoothScroll <= 0.78) {
         this.pointerNdc.set(ndcX, ndcY)
-        this.raycaster.setFromCamera(this.pointerNdc, this.camera)
-        const hits = this.raycaster.intersectObjects(this.prisms.hitMeshes, false)
+        this.raycaster.setFromCamera(this.pointerNdc, this.world2.camera)
+        const hits = this.raycaster.intersectObjects(this.world2.hitMeshes, false)
         const first = hits[0]
         if (first && typeof first.object.userData.archiveIndex === 'number') {
           this.callbacks.onSelectArchive?.(first.object.userData.archiveIndex as ArchiveIndex)
@@ -750,9 +738,9 @@ export class CarbonWorldEngine {
         }
       }
 
-      if (worldState.smoothScroll >= 0.72) {
+      if (worldState.smoothScroll >= 0.76) {
         if (worldState.domainTriggered) {
-          this.comets.launchCometBurst(ndcX, ndcY, this.camera, 28)
+          this.world3.comets.launchCometBurst(ndcX, ndcY, this.world3.camera, 28)
           worldState.cometsLaunched += 1
           triggerImpact(0.28, 0)
           this.callbacks.onMatterLaunch?.()
@@ -771,7 +759,7 @@ export class CarbonWorldEngine {
     if (worldState.aimLock) {
       worldState.aimLock = false
       worldState.aimStrength = 0
-      this.comets.updateAimArc(0, 0, 0, 0, this.camera, false)
+      this.world3.comets.updateAimArc(0, 0, 0, 0, this.world3.camera, false)
       this.callbacks.onAimLockChange?.(false)
     }
   }
@@ -801,14 +789,10 @@ export class CarbonWorldEngine {
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
 
-    this.horizon.dispose()
-    this.monolith.dispose()
-    this.shardSwarm.dispose()
-    this.kineticType.dispose()
-    this.prisms.dispose()
-    this.domainPortal.dispose()
-    this.blackHole.dispose()
-    this.comets.dispose()
+    this.world0.dispose()
+    this.world1.dispose()
+    this.world2.dispose()
+    this.world3.dispose()
     this.fluidSim.dispose()
     this.post.dispose()
     this.placeholderTex.dispose()

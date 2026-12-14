@@ -3,11 +3,11 @@ import type { Lang } from '../../content/copy'
 import { KINETIC_TYPE_FRAG, KINETIC_TYPE_VERT } from '../shaders/kineticType.glsl'
 
 const TEX_W = 1024
-const TEX_H = 256
+const TEX_H = 220
 
-const HEADLINES: Record<Lang, readonly [string, string]> = {
-  en: ['CODE AS PHYSICS', '8 YRS JS · AI · MATH · WEBGL2'],
-  tr: ['KOD DEĞİL, FİZİK', '8 YIL JS · AI · MATEMATİK · FİZİK'],
+const HEADLINES: Record<Lang, string> = {
+  en: 'CODE AS PHYSICS',
+  tr: 'KOD DEĞİL, FİZİK',
 }
 
 export class KineticTypography {
@@ -40,7 +40,7 @@ export class KineticTypography {
       }
     })
 
-    this.geometry = new THREE.PlaneGeometry(11.6, 2.9, 32, 8)
+    this.geometry = new THREE.PlaneGeometry(11.0, 2.36, 32, 8)
     this.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: KINETIC_TYPE_VERT,
@@ -54,14 +54,14 @@ export class KineticTypography {
         uFluidVel: { value: fluidVelTex },
         uFluidDye: { value: fluidDyeTex },
         uTime: { value: 0 },
-        uOpacity: { value: 0 },
+        uOpacity: { value: 1 },
         uFluidSignedMode: { value: fluidSignedMode },
       },
     })
 
     this.mesh = new THREE.Mesh(this.geometry, this.material)
-    this.mesh.position.set(0, 2.85, 5.2)
-    this.mesh.visible = false
+    this.mesh.position.set(0, 0.65, -2.5)
+    this.mesh.visible = true
   }
 
   setLang(lang: Lang): void {
@@ -74,7 +74,7 @@ export class KineticTypography {
     const ctx = this.ctx
     if (!ctx) return
 
-    const [headline, sub] = HEADLINES[lang]
+    const headline = HEADLINES[lang]
     ctx.clearRect(0, 0, TEX_W, TEX_H)
     ctx.fillStyle = '#000000'
     ctx.fillRect(0, 0, TEX_W, TEX_H)
@@ -83,12 +83,8 @@ export class KineticTypography {
     ctx.textBaseline = 'middle'
 
     ctx.fillStyle = '#f2f1ec'
-    ctx.font = '800 132px "Barlow Condensed", sans-serif'
-    ctx.fillText(headline, TEX_W * 0.5, TEX_H * 0.43)
-
-    ctx.fillStyle = '#9ca0aa'
-    ctx.font = '500 22px "IBM Plex Mono", monospace'
-    ctx.fillText(sub, TEX_W * 0.5, TEX_H * 0.80)
+    ctx.font = '800 138px "Barlow Condensed", sans-serif'
+    ctx.fillText(headline, TEX_W * 0.5, TEX_H * 0.52)
 
     this.texture.needsUpdate = true
   }
@@ -97,25 +93,20 @@ export class KineticTypography {
     camera: THREE.PerspectiveCamera,
     fluidVelTex: THREE.Texture,
     fluidDyeTex: THREE.Texture,
-    scroll: number,
     timeSec: number,
     isPortrait: boolean,
   ): void {
-    const enter = Math.max(0, Math.min(1, (scroll - 0.19) / 0.06))
-    const exit = 1.0 - Math.max(0, Math.min(1, (scroll - 0.41) / 0.07))
-    const vis = enter * exit
-    this.mesh.visible = vis > 0.01
-    if (!this.mesh.visible) return
-
-    this.mesh.scale.setScalar(isPortrait ? 0.52 : 1.0)
-    this.mesh.position.y = isPortrait ? 3.15 : 2.95
+    this.mesh.visible = true
+    this.mesh.scale.setScalar(isPortrait ? 0.52 : 0.78)
+    this.mesh.position.y = isPortrait ? 0.85 : 0.65
+    this.mesh.lookAt(camera.position.x * 0.3, camera.position.y * 0.3, camera.position.z)
 
     const u = this.material.uniforms
     ;(u.uCamPos!.value as THREE.Vector3).copy(camera.position)
     u.uFluidVel!.value = fluidVelTex
     u.uFluidDye!.value = fluidDyeTex
     u.uTime!.value = timeSec
-    u.uOpacity!.value = vis
+    u.uOpacity!.value = 1.0
   }
 
   dispose(): void {

@@ -10,6 +10,7 @@ import { BLACK_HOLE_CENTER } from './BlackHoleSingularity'
 const MAX_COMETS = 420
 const ARC_STEPS = 64
 const GRAV_K = 128.0
+const MIN_EVENT_RADIUS = 7.4
 
 export class SlingshotComets {
   readonly group = new THREE.Group()
@@ -24,7 +25,7 @@ export class SlingshotComets {
   private readonly cPos = new Float32Array(MAX_COMETS * 3)
   private readonly cVel = new Float32Array(MAX_COMETS * 3)
   private readonly cLife = new Float32Array(MAX_COMETS)
-  private readonly cIntensity: InstancedBufferAttributeLike
+  private readonly cIntensity: THREE.InstancedBufferAttribute
   private readonly cIntensityArr = new Float32Array(MAX_COMETS)
 
   private readonly arcPos = new Float32Array(ARC_STEPS * 2 * 3)
@@ -40,7 +41,6 @@ export class SlingshotComets {
   private readonly scratchVel = new THREE.Vector3()
   private readonly scratchSide = new THREE.Vector3()
   private readonly scratchLook = new THREE.Matrix4()
-  private readonly scratchScale = new THREE.Matrix4()
   private readonly scratchFinal = new THREE.Matrix4()
   private readonly scratchQuat = new THREE.Quaternion()
 
@@ -74,7 +74,6 @@ export class SlingshotComets {
     this.cometsMesh.frustumCulled = false
     this.cometsMesh.renderOrder = 4
 
-    // Live 3D dashed RK2 aim trajectory ribbon (ARC_STEPS x 2 vertices)
     const indices: number[] = []
     for (let i = 0; i < ARC_STEPS; i++) {
       const u = i / (ARC_STEPS - 1)
@@ -166,18 +165,19 @@ export class SlingshotComets {
     const cz = BLACK_HOLE_CENTER.z
     for (let i = 0; i < 160; i++) {
       const ang = (i / 160) * Math.PI * 2 + (Math.random() - 0.5) * 0.35
-      const r = 5.4 + Math.random() * 10.5
+      // Elliptical halo tilted in XY-XZ strictly outside Event Horizon & corona radius
+      const r = 7.8 + Math.random() * 9.5
       const px = cx + Math.cos(ang) * r
-      const pz = cz + Math.sin(ang) * r
-      const py = cy + (Math.random() - 0.5) * 2.4
-      const speed = Math.sqrt(GRAV_K / r) * (0.88 + Math.random() * 0.28)
+      const pz = cz + Math.sin(ang) * r * 0.85
+      const py = cy + Math.sin(ang) * (r * 0.24) + (Math.random() - 0.5) * 1.2
+      const speed = Math.sqrt(GRAV_K / r) * (0.88 + Math.random() * 0.24)
       this.spawnComet(
         px,
         py,
         pz,
         -Math.sin(ang) * speed,
-        (Math.random() - 0.5) * 1.4,
-        Math.cos(ang) * speed,
+        Math.cos(ang) * speed * 0.24 + (Math.random() - 0.5) * 1.0,
+        Math.cos(ang) * speed * 0.85,
         2.2 + Math.random() * 0.8,
       )
     }
@@ -186,32 +186,43 @@ export class SlingshotComets {
   launchCometBurst(ndcX: number, ndcY: number, camera: THREE.PerspectiveCamera, count = 28): void {
     this.scratchVec.set(ndcX, ndcY, 0.5).unproject(camera)
     this.scratchDir.subVectors(this.scratchVec, camera.position).normalize()
-    const tPlane = (-80.0 - camera.position.z) / (Math.abs(this.scratchDir.z) > 1e-4 ? this.scratchDir.z : -1)
-    const distPlane = Math.max(tPlane, 8.0)
-    const spawnX = camera.position.x + this.scratchDir.x * distPlane
-    const spawnY = camera.position.y + this.scratchDir.y * distPlane
+    const targetZ = BLACK_HOLE_CENTER.z + 5.5
+    const tPlane = (targetZ - camera.position.z) / (Math.abs(this.scratchDir.z) > 1e-4 ? this.scratchDir.z : -1)
+    const distPlane = Math.max(tPlane, 6.0)
+    let spawnX = camera.position.x + this.scratchDir.x * distPlane
+    let spawnY = camera.position.y + this.scratchDir.y * distPlane
+
+    // Push outside Event Horizon minimum safety sphere
+    const offX = spawnX - BLACK_HOLE_CENTER.x
+    const offY = spawnY - BLACK_HOLE_CENTER.y
+    const flatR = Math.hypot(offX, offY)
+    if (flatR < MIN_EVENT_RADIUS) {
+      const push = (MIN_EVENT_RADIUS + 0.6) / Math.max(flatR, 0.01)
+      spawnX = BLACK_HOLE_CENTER.x + offX * push
+      spawnY = BLACK_HOLE_CENTER.y + offY * push
+    }
 
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2
       const rad = Math.random() * 1.3
       const px = spawnX + Math.cos(ang) * rad
       const py = spawnY + Math.sin(ang) * rad
-      const pz = BLACK_HOLE_CENTER.z + (Math.random() - 0.5) * 4.0
+      const pz = BLACK_HOLE_CENTER.z + (Math.random() - 0.5) * 3.8
 
       const dx = px - BLACK_HOLE_CENTER.x
       const dy = py - BLACK_HOLE_CENTER.y
       const dz = pz - BLACK_HOLE_CENTER.z
-      const dist = Math.max(Math.hypot(dx, dy, dz), 3.4)
-      const speed = Math.sqrt(GRAV_K / dist) * (0.82 + Math.random() * 0.38)
+      const dist = Math.max(Math.hypot(dx, dy, dz), 4.6)
+      const speed = Math.sqrt(GRAV_K / dist) * (0.82 + Math.random() * 0.36)
       const invP = 1 / Math.max(Math.hypot(dx, dz), 0.1)
 
       this.spawnComet(
         px,
         py,
         pz,
-        (-dz * invP) * speed + (Math.random() - 0.5) * 1.6,
-        -dy * 0.22 + (Math.random() - 0.5) * 1.6,
-        (dx * invP) * speed + (Math.random() - 0.5) * 1.6,
+        (-dz * invP) * speed + (Math.random() - 0.5) * 1.5,
+        -dy * 0.18 + (Math.random() - 0.5) * 1.4,
+        (dx * invP) * speed + (Math.random() - 0.5) * 1.5,
         2.0 + Math.random() * 0.8,
       )
     }
@@ -231,8 +242,9 @@ export class SlingshotComets {
 
     this.scratchVec.set(startNdcX, startNdcY, 0.5).unproject(camera)
     this.scratchDir.subVectors(this.scratchVec, camera.position).normalize()
-    const tPlane = (-74.0 - camera.position.z) / (Math.abs(this.scratchDir.z) > 1e-4 ? this.scratchDir.z : -1)
-    const d = Math.max(tPlane, 6.0)
+    const targetZ = BLACK_HOLE_CENTER.z + 9.0
+    const tPlane = (targetZ - camera.position.z) / (Math.abs(this.scratchDir.z) > 1e-4 ? this.scratchDir.z : -1)
+    const d = Math.max(tPlane, 5.5)
     this.scratchLaunchOrigin.set(
       camera.position.x + this.scratchDir.x * d,
       camera.position.y + this.scratchDir.y * d,
@@ -324,13 +336,11 @@ export class SlingshotComets {
       this.seedOrbitalRing()
     }
 
-    const vis = Math.max(0, Math.min(1, (scroll - 0.68) / 0.07))
-    this.cometsMesh.visible = vis > 0.01
+    const eclipseDim = 1.0 - Math.max(0, Math.min(1, (scroll - 0.91) / 0.07)) * 0.45
+    this.cometsMesh.visible = true
     this.arcMat.uniforms.uTime!.value = timeSec
     this.arcMat.uniforms.uOpacity!.value = this.aimValid ? Math.max(0.45, aimStrength) : 0
-
-    if (!this.cometsMesh.visible) return
-    this.streakMat.uniforms.uOpacity!.value = vis
+    this.streakMat.uniforms.uOpacity!.value = eclipseDim
 
     const dt = Math.min(dtSec, 0.04)
     let active = 0
@@ -355,7 +365,7 @@ export class SlingshotComets {
       const dz = z - BLACK_HOLE_CENTER.z
       const r = Math.hypot(dx, dy, dz)
 
-      if (r < 2.5 || r > 62.0) {
+      if (r < 3.6 || r > 58.0) {
         this.cLife[i] = 0
         this.cIntensityArr[i] = 0
         continue
@@ -394,7 +404,6 @@ export class SlingshotComets {
       this.scratchVel.set(nx + nvx, ny + nvy, nz + nvz)
       this.scratchLook.lookAt(this.scratchVel, this.scratchPos, this.scratchUp)
       this.scratchQuat.setFromRotationMatrix(this.scratchLook)
-      this.scratchScale.makeScale(1.0, 1.0, streakLen)
       this.scratchFinal.compose(this.scratchPos, this.scratchQuat, this.scratchUp.set(1, 1, streakLen))
       this.scratchUp.set(0, 1, 0)
       this.cometsMesh.setMatrixAt(i, this.scratchFinal)
@@ -417,5 +426,3 @@ export class SlingshotComets {
     this.arcMat.dispose()
   }
 }
-
-type InstancedBufferAttributeLike = THREE.InstancedBufferAttribute

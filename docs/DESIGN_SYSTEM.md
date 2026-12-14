@@ -1,31 +1,21 @@
-# CARBONIBON v4 — Design System (`DESIGN_SYSTEM.md`)
+# CARBONIBON v5 — Design System & Pre-Code Gate (`DESIGN_SYSTEM.md`)
 
-## 1. Visual Lineage
-*Brutalist Obsidian Chamber* — fusing *Lusion* shared Navier-Stokes optics, *Igloo Inc* spatial architecture, *Codrops* physical seam/fracture transitions, Tsutomu Nihei (*Blame!*) monumental monochrome megastructure, and *Interstellar* Gargantua relativistic lensing.
+## 1. Visual Lineage & Anti-AI Restraint
+Inspections of `DDW-X/lusion.co`, `shader-sweden/skyworks`, `prettierweb/web-refs` (*Igloo Inc.*, *Lusion*, *Active Theory*, *Unseen Studio*), and `zakky8/web-optimization` established the four core principles governing CARBONIBON v5:
+1. **Multi-World Cinema over Linear Z-Corridors:** Four genuinely independent 3D spatial worlds connected via physical Dual-FBO optical portals — zero straight hallway rails, zero repeated `BoxGeometry` columns, zero grid floors.
+2. **Diegetic Sculpted Matter over Rectangular Cards:** Bespoke monochrome ink plates live inside curved liquid-obsidian geometry, conformal 4D hyperspheres, and faceted Voronoi crystals with true 3D interior parallax.
+3. **Physical Camera & Specimen Semantics:** 6-DOF Brownian handheld float fused with critically damped second-order springs, viewport corner `+` crop marks, Roman chapter ticks (`I–V`), and 3D-projected SVG specimen leader lines.
+4. **Strict Anti-Slop Red Lines:** Zero `V4 // CHAMBER` badges, zero `01 // INKWELL` mono-slash labels, zero middot-chain kickers, zero `backdrop-filter: blur`, zero gradient pills, and zero rectangular card containers.
 
-## 2. Palette (Pure Obsidian Monochrome)
-| Token | Value | Role |
-|---|---|---|
-| `--void` | `#040405` | Deep abyssal obsidian backdrop |
-| `--obsidian` | `#070709` | Solid opaque dossier surface (`0` blur) |
-| `--horizon-core` | `#16171d` | Radial horizon chamber mist |
-| `--paper` | `#F2F1EC` | High-contrast bone-paper ink white |
-| `--silver` | `#A9ACB3` | Secondary metadata & coordinates |
-| `--ash` | `#666A74` | Quiet structural hints |
-| `--rule` | `rgba(242, 241, 236, 0.16)` | 1px brutalist hairline dividers |
+## 2. Pre-Code Gate Table (`creative-webgl-direction`)
+| World / Act | Spatial Geometry & Sculptural Form | Camera Grammar & Transition Seam | Pointer/Touch Verb & Editorial Layer |
+|---|---|---|---|
+| **World 0 — Sculptural Core** (`0.00–0.26`) | Liquid-Obsidian Torus-Knot (`D(p)` finite-difference GPU normals, Snell/Beer-Lambert depth, internal `cover_architect.webp` refraction) + 3 flowing curl ribbons + 3 razor gyro rings + studio dome (**4 draws**). | 3/4 orbital sweep climbing overhead and plunging into central aperture -> **Gravitational Iris Portal Dive** (`0.21–0.29`, FOV `44° -> 60°`). | Drag injects fluid X-Ray reveal across sculpture depth; fast swipe executes **Katana Cleave** razor split. Monumental frameless `CARBONIBON` wordmark. |
+| **World 1 — 4D Möbius Abyss** (`0.22–0.54`) | Exact Lusion §5.5 **4D Conformal Hypersphere Möbius Warp** engraved with `spread_shatter.webp` caustics + 84 evenly-spaced beveled obsidian shards + `CODE AS PHYSICS` / `KOD DEĞİL, FİZİK` 3D type (**3 draws**). | Helical 3D S-curve flight with **dynamic Dutch bank (`±10°`)** & FOV breath (`56° -> 43°`) -> **Fluid-Advected Optical Shear Fold** (`0.47–0.54`). | Hold anywhere for a **3D Gravity Well** bending space & shards; swipe horizontally/diagonally to blast shards. |
+| **World 2 — Specimen Sanctuary** (`0.48–0.80`) | Volumetric obsidian mist & god-ray dome + silver ash dust + 3 Voronoi-chiseled obsidian crystals (`AXON-01`, `CARBON V5`, `AI × PHYSICS`) with 3D interior parallax artwork (**5 draws**). | **220° orbital sanctuary spline** framing active specimen on opposite golden third; macro zoom into side close-up when Dossier opens -> **Gravitational Eclipse Breach** (`0.74–0.81`). | Drag crystal with inertia (`exp(-2.6*dt)`); click crystal or Igloo-style **3D SVG specimen leader line** CTA (`Explore` / `İncele`) for solid `#070709` dossier. |
+| **World 3 — Event Horizon & Eclipse** (`0.75–1.00`) | Anti-aliased Schwarzschild Black Hole + lensed starfield + **Flamm's Paraboloid** geodesic funnel + dissolving `domain_hand.webp` seal + **RK2 orbital comets** (**5 draws**). | Low-angle panoramic crane arcing under the disk to focal overlook, settling cleanly into **Silent Eclipse Equilibrium** (`0.93–1.00`) silver corona. | `Collapse horizon` / automatic plunge (`>= 0.855`); drag center reticle to aim extruded 3D RK2 arc; tap to fire comets. |
 
-## 3. Typography & Bilingual Parity (`EN <-> TR`)
-- **Display:** `Barlow Condensed` (`600`, `700`, `800`) — tight uppercase proportions supporting full `latin-ext` Turkish glyphs (`ğüşıöçĞÜŞİÖÇ`) across both DOM overlays and 3D `KineticTypography` `CanvasTexture` plates.
-- **Technical / UI:** `IBM Plex Mono` (`400`, `500`) — tabular specs, tactile verb prompts, and chrome controls.
-
-## 4. Five Continuous Tactile Acts (`820vh` / `0.00 -> 1.00`)
-1. **Act I — The Inkwell (`0.00–0.22`):** Smooth carved obsidian `cover_architect.webp` stele encircled by 3 razor-thin astrolabe gyro-rings over a reflective obsidian pool. Drag peels surface ink into glowing elevation isolines (**Dual-Reality X-Ray**); diagonal fast swipe triggers **Katana Vorticity Cleave**.
-2. **Act II — Fracture Engine (`0.22–0.44`):** Floor morphs into a `fwidth()` Metric Wave Grid beneath `88/120` instanced chamfered shards, fluid-refracted `spread_shatter.webp` core, and Jacobian-caustic `KineticTypography`. Hold forms a **3D Gravity Well** denting the spacetime floor; swipe blasts shards outward.
-3. **Act III — Obelisk Archive (`0.44–0.74`):** Shards magnetically coalesce into 3 crown halos around S-curve smoked obsidian prisms (`AXON-01`, `CARBON // V4`, `AI × PHYSICS`). Horizontal drag spins active prisms with `exp(-lambda * dt)` turntable inertia; tap opens the solid `#070709` frameless `ArchiveDossier`.
-4. **Act IV — Domain Expansion & Slingshot (`0.74–0.92`):** Floor curves into a 3D **Flamm's Paraboloid** gravity funnel feeding a `z = -84` Schwarzschild Black Hole with `uFluidDye` lensing while `domain_hand.webp` shatters 48 thick 3D beveled shards into a wide outer halo. Central drag (`r < 0.38`) locks scroll to aim a glowing 3D dashed **RK2 trajectory ribbon**; tap launches orbital comet bursts.
-5. **Act V — Eclipse Monolith (`0.92–1.00`):** Funnel calms into panoramic horizon equilibrium beneath persistent orbital streaks with frameless `GITHUB`, `COPY HANDLE`, and `REPLAY` actions.
-
-## 5. Three Post-Processing Visual Modes
-- **INK:** Filmic ACES monochrome obsidian, quarter-res halation bloom, wet-ink specular rims, and micro silver grain.
-- **MANGA:** Pure sumi-black `#040405` shadows with luminance-modulated `45°` Ben-Day halftone screentone dots and Sobel ink contours.
-- **DARK:** High-contrast nocturnal obsidian pushing rim highlights and fluid X-Ray contours forward.
+## 3. Monochrome Palette & Typography
+- **Void / Surfaces:** `--void: #040405`, `--obsidian: #070709` (solid opaque dossier), `--horizon-core: #16171d`.
+- **Inks:** `--paper: #F2F1EC`, `--silver: #A9ACB3`, `--ash: #666A74`, `--rule: rgba(242, 241, 236, 0.16)`.
+- **Fonts:** `Barlow Condensed` (`600/700/800`) + `IBM Plex Mono` (`400/500`), full Turkish `latin-ext` glyph parity (`ğüşıöçĞÜŞİÖÇ`) across both DOM typography and 3D `CanvasTexture` plates.

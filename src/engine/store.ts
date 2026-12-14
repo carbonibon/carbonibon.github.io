@@ -1,11 +1,26 @@
 import type { Lang } from '../content/copy'
 
 export type ChapterIndex = 0 | 1 | 2 | 3 | 4
+export type WorldIndex = 0 | 1 | 2 | 3
 export type ArchiveIndex = -1 | 0 | 1 | 2
 export type VisualMode = 'ink' | 'manga' | 'dark'
 
+export interface SpecimenAnchor {
+  x: number
+  y: number
+  visible: boolean
+  index: ArchiveIndex
+  side: 'left' | 'right'
+}
+
 export interface CarbonDebugSnapshot {
   drawCalls: number
+  activeWorld: WorldIndex
+  transitionProgress: number
+  cameraFov: number
+  cameraX: number
+  cameraY: number
+  cameraZ: number
   canvasWidth: number
   canvasHeight: number
   cssWidth: number
@@ -45,11 +60,13 @@ export const worldState = {
 
   gravityWellActive: false,
   gravityWellX: 0,
-  gravityWellY: -2.4,
-  gravityWellZ: 10.0,
+  gravityWellY: 0,
+  gravityWellZ: 8.0,
   gravityWellStrength: 0,
 
   activeChapter: 0 as ChapterIndex,
+  activeWorld: 0 as WorldIndex,
+  transitionProgress: 0,
   focusedArchive: -1 as ArchiveIndex,
   inspectedArchive: -1 as ArchiveIndex,
   finaleActive: false,
@@ -58,6 +75,14 @@ export const worldState = {
 
   prismAngles: [0, 0, 0] as [number, number, number],
   prismVels: [0, 0, 0] as [number, number, number],
+
+  specimenAnchor: {
+    x: 0,
+    y: 0,
+    visible: false,
+    index: -1 as ArchiveIndex,
+    side: 'right' as 'left' | 'right',
+  } as SpecimenAnchor,
 
   aimLock: false,
   aimStartX: 0,
@@ -125,4 +150,6 @@ export function resetDomainForReplay(): void {
   worldState.aimStrength = 0
   worldState.gravityWellActive = false
   worldState.gravityWellStrength = 0
+  worldState.domainTriggered = false
+  worldState.domainPulse = 0
 }

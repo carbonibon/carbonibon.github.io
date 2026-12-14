@@ -693,3 +693,76 @@ export function createThickFractureGeometry(
   geo.setAttribute('aIsSide', new THREE.BufferAttribute(sideMask, 1))
   return geo
 }
+
+/**
+ * Carves an asymmetric Voronoi-planed obsidian crystal monolith with BOTH smooth
+ * normals and per-face facet normals so shaders can compute N_avg = normalize(N + N_smooth).
+ */
+export function createSculptedSpecimenGeometry(seed = 11): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(1.95, 3)
+  const nonIdx = base.index ? base.toNonIndexed() : base
+  if (nonIdx !== base) {
+    base.dispose()
+  }
+
+  const posAttr = nonIdx.getAttribute('position') as THREE.BufferAttribute
+  const vCount = posAttr.count
+
+  // Deterministic asymmetrical chiseled crystal plane-cuts + directional elongation
+  const planes: Array<[number, number, number, number]> = []
+  for (let i = 0; i < 9; i++) {
+    const theta = hash(seed * 7.3 + i * 19.1) * Math.PI * 2
+    const phi = Math.acos(2 * hash(seed * 11.7 + i * 23.3) - 1)
+    const nx = Math.sin(phi) * Math.cos(theta)
+    const ny = Math.cos(phi)
+    const nz = Math.sin(phi) * Math.sin(theta)
+    const dist = 1.28 + hash(seed * 31.9 + i * 13.1) * 0.42
+    planes.push([nx, ny, nz, dist])
+  }
+
+  const smoothArr = new Float32Array(vCount * 3)
+  for (let i = 0; i < vCount; i++) {
+    let x = posAttr.getX(i)
+    let y = posAttr.getY(i)
+    let z = posAttr.getZ(i)
+    const r = Math.hypot(x, y, z) || 1
+    let ux = x / r
+    let uy = y / r
+    let uz = z / r
+
+    let maxD = r
+    for (let p = 0; p < planes.length; p++) {
+      const [nx, ny, nz, dist] = planes[p]!
+      const dot = ux * nx + uy * ny + uz * nz
+      if (dot > 0.16) {
+        const planeR = dist / dot
+        if (planeR < maxD) maxD = planeR
+      }
+    }
+
+    // Blend raw chiseled cut with subtle sculptural tapering (tall monolithic crystal)
+    const sculptedR = Math.min(r * 1.04, maxD * 0.94 + r * 0.12)
+    x = ux * sculptedR * 0.86
+    y = uy * sculptedR * 1.44
+    z = uz * sculptedR * 0.68
+
+    // Gentle geological twist
+    const twist = y * 0.14 * ((seed % 2 === 0 ? 1 : -1) * 0.8)
+    const cosT = Math.cos(twist)
+    const sinT = Math.sin(twist)
+    const rx = x * cosT - z * sinT
+    const rz = x * sinT + z * cosT
+
+    posAttr.setXYZ(i, rx, y, rz)
+
+    const sLen = Math.hypot(rx, y * 0.68, rz) || 1
+    smoothArr[i * 3] = rx / sLen
+    smoothArr[i * 3 + 1] = (y * 0.68) / sLen
+    smoothArr[i * 3 + 2] = rz / sLen
+  }
+
+  nonIdx.computeVertexNormals()
+  nonIdx.setAttribute('aSmoothNormal', new THREE.BufferAttribute(smoothArr, 3))
+  return nonIdx
+}
+

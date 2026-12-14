@@ -1,6 +1,6 @@
 import Lenis from 'lenis'
 import { triggerDomainExpansion, triggerSlash, worldState } from './store'
-import type { ArchiveIndex, ChapterIndex } from './store'
+import type { ArchiveIndex, ChapterIndex, WorldIndex } from './store'
 import { ORDER, onFrame } from './ticker'
 
 export interface ScrollCallbacks {
@@ -17,20 +17,27 @@ export interface ScrollController {
   destroy: () => void
 }
 
-const ACT_BOUNDARIES = [0.22, 0.44, 0.74, 0.92] as const
+const ACT_BOUNDARIES = [0.25, 0.5, 0.77, 0.93] as const
 
 function resolveChapter(p: number): ChapterIndex {
-  if (p < 0.22) return 0
-  if (p < 0.44) return 1
-  if (p < 0.74) return 2
-  if (p < 0.92) return 3
+  if (p < 0.25) return 0
+  if (p < 0.5) return 1
+  if (p < 0.77) return 2
+  if (p < 0.93) return 3
   return 4
 }
 
+function resolveWorld(p: number): WorldIndex {
+  if (p < 0.25) return 0
+  if (p < 0.5) return 1
+  if (p < 0.77) return 2
+  return 3
+}
+
 function resolveArchiveFocus(p: number): ArchiveIndex {
-  if (p >= 0.44 && p < 0.54) return 0
-  if (p >= 0.54 && p < 0.64) return 1
-  if (p >= 0.64 && p < 0.74) return 2
+  if (p >= 0.5 && p < 0.585) return 0
+  if (p >= 0.585 && p < 0.685) return 1
+  if (p >= 0.685 && p < 0.775) return 2
   return -1
 }
 
@@ -84,7 +91,7 @@ export function createScrollController(callbacks: ScrollCallbacks = {}): ScrollC
       slashCooldown = Math.max(0, slashCooldown - dtSec)
     }
 
-    // Crossing Act I -> II fracture boundary triggers Katana Vorticity Cleave
+    // Crossing World 0 -> 1 portal plunge triggers Katana Vorticity Cleave
     if (
       prevSmooth < 0.185 &&
       worldState.smoothScroll >= 0.185 &&
@@ -97,18 +104,18 @@ export function createScrollController(callbacks: ScrollCallbacks = {}): ScrollC
       slashCooldown = 0.85
     }
 
-    // Pulse Bayer dither & fluid ink-bleed seam across act transitions
+    // Pulse Bayer dither & fluid ink-bleed seam across world boundaries
     for (let i = 0; i < ACT_BOUNDARIES.length; i++) {
       const b = ACT_BOUNDARIES[i]!
       if ((prevSmooth < b && worldState.smoothScroll >= b) || (prevSmooth > b && worldState.smoothScroll <= b)) {
         if (!reducedMotion) {
-          worldState.seamPulse = Math.max(worldState.seamPulse, 0.92)
+          worldState.seamPulse = Math.max(worldState.seamPulse, 0.9)
         }
       }
     }
 
-    // Entering Act IV singularity triggers Domain Expansion automatically past 0.80
-    if (worldState.ready && worldState.smoothScroll >= 0.80 && !worldState.domainTriggered) {
+    // Entering Event Horizon core triggers Domain Expansion smoothly past 0.855
+    if (worldState.ready && worldState.smoothScroll >= 0.855 && !worldState.domainTriggered) {
       const fired = triggerDomainExpansion()
       if (fired) {
         lastDomain = true
@@ -121,23 +128,22 @@ export function createScrollController(callbacks: ScrollCallbacks = {}): ScrollC
 
     lastProgress = worldState.smoothScroll
 
-    // Exponential damping for pulses & Act III prism turntable inertia exp(-lambda * dt)
     worldState.slashPulse = worldState.slashPulse > 0.001 ? worldState.slashPulse * Math.exp(-dtSec * 6.5) : 0
     worldState.domainPulse = worldState.domainPulse > 0.001 ? worldState.domainPulse * Math.exp(-dtSec * 3.4) : 0
     worldState.invertFlash = worldState.invertFlash > 0.001 ? worldState.invertFlash * Math.exp(-dtSec * 14.0) : 0
     worldState.shakeIntensity = worldState.shakeIntensity > 0.001 ? worldState.shakeIntensity * Math.exp(-dtSec * 9.5) : 0
     worldState.seamPulse = worldState.seamPulse > 0.001 ? worldState.seamPulse * Math.exp(-dtSec * 4.5) : 0
 
-    // Cleave settles naturally when user scrolls back into Act I cover, stays open past 0.20
-    if (worldState.smoothScroll < 0.14 && worldState.slashPulse < 0.05) {
+    // World 0 sculpture cleave settles back gracefully inside World 0 unless actively cleaved
+    if (worldState.smoothScroll < 0.16 && worldState.slashPulse < 0.05) {
       worldState.cleaveAmount *= Math.exp(-dtSec * 2.2)
-    } else if (worldState.smoothScroll >= 0.19) {
-      const targetCleave = Math.min(1.0, (worldState.smoothScroll - 0.16) / 0.07)
+    } else if (worldState.smoothScroll >= 0.185 && worldState.smoothScroll < 0.29) {
+      const targetCleave = Math.min(1.0, (worldState.smoothScroll - 0.16) / 0.09)
       worldState.cleaveAmount = Math.max(worldState.cleaveAmount, targetCleave)
     }
 
-    // Prism turntable angular velocity integration + exp(-lambda * dt) decay
-    const velDecay = Math.exp(-2.8 * dtSec)
+    // Sanctuary crystal angular velocity + exp(-lambda * dt) inertia
+    const velDecay = Math.exp(-2.6 * dtSec)
     for (let i = 0; i < 3; i++) {
       worldState.prismAngles[i]! += worldState.prismVels[i]! * dtSec
       worldState.prismVels[i]! *= velDecay
@@ -145,6 +151,8 @@ export function createScrollController(callbacks: ScrollCallbacks = {}): ScrollC
         worldState.prismVels[i] = 0
       }
     }
+
+    worldState.activeWorld = resolveWorld(worldState.smoothScroll)
 
     const chapter = resolveChapter(worldState.smoothScroll)
     if (chapter !== lastChapter) {
@@ -160,7 +168,7 @@ export function createScrollController(callbacks: ScrollCallbacks = {}): ScrollC
       callbacks.onFocusArchive?.(focus)
     }
 
-    const finale = worldState.smoothScroll >= 0.92
+    const finale = worldState.smoothScroll >= 0.93
     if (finale !== lastFinale) {
       lastFinale = finale
       worldState.finaleActive = finale

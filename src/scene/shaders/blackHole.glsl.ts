@@ -37,6 +37,7 @@ uniform sampler2D uFluidDye;
 uniform sampler2D uFluidVel;
 uniform float uTime;
 uniform float uOpacity;
+uniform float uEclipseCalm;
 uniform vec2 uTilt;
 uniform float uFluidSignedMode;
 uniform int uMaxSteps;
@@ -59,8 +60,9 @@ float fbm(vec2 p) {
 }
 
 vec3 toLocal(vec3 v) {
-  v.yz = rot2(0.18 + uTilt.y * 0.24) * v.yz;
-  v.xz = rot2(uTilt.x * 0.24) * v.xz;
+  float pitch = mix(0.22, 0.04, uEclipseCalm) + uTilt.y * 0.22;
+  v.yz = rot2(pitch) * v.yz;
+  v.xz = rot2(uTilt.x * 0.22) * v.xz;
   return v;
 }
 
@@ -68,10 +70,10 @@ vec3 toLocal(vec3 v) {
 float sampleDisk(vec3 pt, vec3 rayDir, float Rs) {
   float r = length(pt.xz);
   float innerR = Rs * 1.48;
-  float outerR = Rs * 5.2;
+  float outerR = Rs * mix(5.3, 3.2, uEclipseCalm);
   if (r < innerR || r > outerR) return 0.0;
 
-  float radialNorm = (r - innerR) / (outerR - innerR);
+  float radialNorm = (r - innerR) / max(outerR - innerR, 0.01);
   float innerEdge = smoothstep(0.0, 0.09, radialNorm);
   float outerEdge = smoothstep(1.0, 0.20, radialNorm);
   float envelope = innerEdge * outerEdge;
@@ -91,6 +93,7 @@ float sampleDisk(vec3 pt, vec3 rayDir, float Rs) {
   float filaments = mix(streakA, streakB, wB);
   float fineShear = fbm(pA * 1.85 - vec2(radialNorm * 8.0, uTime * 0.25));
   float density = envelope * (0.24 + 0.92 * pow(filaments, 1.45) * (0.65 + 0.55 * fineShear));
+  density *= (1.0 - uEclipseCalm * 0.72);
 
   float beta = clamp(sqrt(Rs / (2.0 * max(r, Rs * 1.1))) * 0.86, 0.0, 0.64);
   vec3 tangent = normalize(vec3(-pt.z, 0.0, pt.x) + vec3(1e-5));
@@ -165,9 +168,15 @@ void main() {
     }
   }
 
-  float escapeMask = absorbed ? 0.0 : 1.0;
-  float photonRing = escapeMask * exp(-abs(minRadius - Rs * 1.18) * 5.0) * 1.72;
-  float coronaGlow = escapeMask * exp(-max(minRadius - Rs, 0.0) * 0.85) * 0.46;
+  float escapeMask = smoothstep(Rs * 0.96, Rs * 1.02, minRadius);
+  if (absorbed) escapeMask = 0.0;
+  float photonRing = escapeMask * exp(-abs(minRadius - Rs * 1.18) * mix(5.0, 8.8, uEclipseCalm)) * mix(1.72, 1.88, uEclipseCalm);
+  float coronaGlow = escapeMask * exp(-max(minRadius - Rs, 0.0) * 0.85) * mix(0.46, 0.22, uEclipseCalm);
+
+  // Subtle gravitationally lensed starfield micro-pinpoints warped around the Einstein ring
+  vec2 starGrid = fract(dir.xy * 28.0 + dir.z * 9.0) - 0.5;
+  float starCell = hash21(floor(dir.xy * 28.0 + dir.z * 9.0));
+  float starPt = escapeMask * step(0.968, starCell) * exp(-dot(starGrid, starGrid) * 42.0) * 0.55;
 
   // Live gravitational lensing of uFluidDye ink vortices around photon ring
   vec2 screenUv = clamp(vClipUv, 0.002, 0.998);
@@ -177,11 +186,11 @@ void main() {
   vec2 lensedUv = clamp(screenUv + radialOffset * bendStrength - vel * 0.015, 0.005, 0.995);
   float lensedDye = texture(uFluidDye, lensedUv).r * escapeMask * smoothstep(0.06, 0.52, bendStrength * 3.2);
 
-  float finalLum = accumLum + photonRing + coronaGlow + lensedDye * 0.65;
-  vec3 finalCol = absorbed ? vec3(0.014, 0.015, 0.020) : vec3(finalLum);
-  float alpha = clamp((absorbed ? 1.0 : smoothstep(0.012, 0.26, finalLum)) * edgeFeather * uOpacity, 0.0, 1.0);
+  float finalLum = accumLum + photonRing + coronaGlow + starPt + lensedDye * 0.62;
+  vec3 shadowCol = vec3(0.012, 0.013, 0.018);
+  vec3 finalCol = mix(shadowCol, vec3(finalLum), escapeMask);
+  float alpha = clamp((absorbed ? 1.0 : smoothstep(0.012, 0.24, finalLum + (1.0 - escapeMask))) * edgeFeather * uOpacity, 0.0, 1.0);
 
-  // Strictly non-premultiplied RGBA output (fixes v3 outline darkening)
   fragColor = nonPremult(finalCol, alpha);
 }
 `

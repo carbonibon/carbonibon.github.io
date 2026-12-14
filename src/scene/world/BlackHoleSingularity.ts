@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { BLACK_HOLE_FRAG, BLACK_HOLE_VERT } from '../shaders/blackHole.glsl'
 
-export const BLACK_HOLE_CENTER = new THREE.Vector3(0, 0.4, -84.0)
+export const BLACK_HOLE_CENTER = new THREE.Vector3(0, 0.4, -28.0)
 
 export class BlackHoleSingularity {
   readonly mesh: THREE.Mesh
@@ -15,7 +15,7 @@ export class BlackHoleSingularity {
     fluidVelTex: THREE.Texture,
     fluidSignedMode: number,
   ) {
-    this.geometry = new THREE.PlaneGeometry(56, 56, 1, 1)
+    this.geometry = new THREE.PlaneGeometry(52, 52, 1, 1)
     this.material = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: BLACK_HOLE_VERT,
@@ -29,7 +29,8 @@ export class BlackHoleSingularity {
         uFluidDye: { value: fluidDyeTex },
         uFluidVel: { value: fluidVelTex },
         uTime: { value: 0 },
-        uOpacity: { value: 0 },
+        uOpacity: { value: 1 },
+        uEclipseCalm: { value: 0 },
         uTilt: { value: new THREE.Vector2() },
         uFluidSignedMode: { value: fluidSignedMode },
         uMaxSteps: { value: isMobile ? 52 : 84 },
@@ -39,7 +40,7 @@ export class BlackHoleSingularity {
     this.mesh = new THREE.Mesh(this.geometry, this.material)
     this.mesh.position.copy(BLACK_HOLE_CENTER)
     this.mesh.frustumCulled = false
-    this.mesh.visible = false
+    this.mesh.visible = true
     this.mesh.renderOrder = 3
   }
 
@@ -54,10 +55,11 @@ export class BlackHoleSingularity {
     pointerY: number,
     dtSec: number,
   ): void {
-    const zoneVisibility = Math.max(0, Math.min(1, (scroll - 0.64) / 0.10))
-    const targetFade = domainTriggered ? zoneVisibility : zoneVisibility * 0.34
+    const targetFade = domainTriggered ? 1.0 : 0.48
     const damp = 1 - Math.pow(1 - 0.14, Math.min(dtSec, 0.05) * 60)
     this.currentFade += (targetFade - this.currentFade) * damp
+
+    const eclipseCalm = Math.max(0, Math.min(1, (scroll - 0.9) / 0.08))
 
     this.mesh.visible = this.currentFade > 0.005
     if (!this.mesh.visible) return
@@ -70,6 +72,7 @@ export class BlackHoleSingularity {
     u.uFluidVel!.value = fluidVelTex
     u.uTime!.value = timeSec
     u.uOpacity!.value = this.currentFade
+    u.uEclipseCalm!.value = eclipseCalm
     ;(u.uTilt!.value as THREE.Vector2).set(pointerX, pointerY)
   }
 

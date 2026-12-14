@@ -12,7 +12,7 @@ interface EditorialChromeProps {
   onJumpChapter: (progress: number) => void
 }
 
-const CHAPTER_ANCHORS = [0, 0.32, 0.49, 0.85, 0.98] as const
+const CHAPTER_ANCHORS = [0, 0.35, 0.545, 0.86, 0.98] as const
 
 export function EditorialChrome({
   lang,
@@ -27,16 +27,13 @@ export function EditorialChrome({
   return (
     <header className="chrome" aria-label="Site controls">
       <div className="chrome__bar">
-        <div className="chrome__brand-wrap">
-          <button
-            type="button"
-            className="chrome__brand"
-            onClick={() => onJumpChapter(0)}
-          >
-            {copy.brand}
-          </button>
-          <span className="chrome__tag">{copy.issueTag}</span>
-        </div>
+        <button
+          type="button"
+          className="chrome__brand"
+          onClick={() => onJumpChapter(0)}
+        >
+          {copy.brand}
+        </button>
 
         <div className="chrome__controls">
           <div className="chrome__switch" role="group" aria-label="Render mode">
@@ -90,15 +87,24 @@ export function EditorialChrome({
         </div>
       </div>
 
+      {/* Subtle Lusion-style viewport crop marks */}
+      <span className="crop-mark crop-mark--tl" aria-hidden="true">+</span>
+      <span className="crop-mark crop-mark--tr" aria-hidden="true">+</span>
+      <span className="crop-mark crop-mark--bl" aria-hidden="true">+</span>
+      <span className="crop-mark crop-mark--br" aria-hidden="true">+</span>
+
       <nav className={`chrome__chapters ${dossierOpen ? 'is-hidden' : ''}`} aria-label="Chapters">
-        {copy.chapters.map((label, idx) => (
+        {copy.chapters.map((roman, idx) => (
           <button
-            key={label}
+            key={roman}
             type="button"
             className={`chrome__chap-btn ${activeChapter === idx ? 'is-active' : ''}`}
+            aria-label={copy.chapterTitles[idx] ?? roman}
+            title={copy.chapterTitles[idx]}
             onClick={() => onJumpChapter(CHAPTER_ANCHORS[idx] ?? 0)}
           >
-            {label}
+            <span>{roman}</span>
+            <span className="chrome__chap-label">{copy.chapterTitles[idx]}</span>
           </button>
         ))}
       </nav>

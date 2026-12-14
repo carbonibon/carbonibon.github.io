@@ -26,7 +26,7 @@ export function ArchiveDossier({ spec, copy, onClose }: ArchiveDossierProps) {
       {spec && (
         <>
           <div className="dossier__head">
-            <span className="dossier__tag">PLATE // {spec.code}</span>
+            <span className="dossier__tag">{spec.code} — {spec.title}</span>
             <button type="button" className="dossier__close" onClick={onClose}>
               {copy.close} ×
             </button>
