@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArchiveDossier } from './components/ArchiveDossier'
+import { ArtifactInspector } from './components/ArtifactInspector'
 import { ChapterOverlays } from './components/ChapterOverlays'
+import { ContextualCursor } from './components/ContextualCursor'
 import { EditorialChrome } from './components/EditorialChrome'
 import { Preloader } from './components/Preloader'
 import { WorldStage } from './components/WorldStage'
@@ -8,38 +9,36 @@ import { COPY } from './content/copy'
 import type { Lang } from './content/copy'
 import { createScrollController } from './engine/scroll'
 import type { ScrollController } from './engine/scroll'
-import { resetDomainForReplay, triggerDomainExpansion, worldState } from './engine/store'
-import type { ArchiveIndex, ChapterIndex, VisualMode } from './engine/store'
+import { studioSound } from './engine/sound'
+import { resetStudioForReplay, studioState } from './engine/store'
+import type { ArtifactIndex, MovementIndex, VisualMode } from './engine/store'
 
-const CHAPTER_JUMP = [0, 0.35, 0.545, 0.86, 0.98] as const
+const MOVEMENT_JUMP = [0, 0.34, 0.54, 0.86] as const
 
 export function App() {
   const [lang, setLang] = useState<Lang>('en')
   const [loadProgress, setLoadProgress] = useState(0)
   const [ready, setReady] = useState(false)
-  const [visualMode, setVisualMode] = useState<VisualMode>('ink')
-  const [activeChapter, setActiveChapter] = useState<ChapterIndex>(0)
-  const [focusedArchive, setFocusedArchive] = useState<ArchiveIndex>(-1)
-  const [inspectedArchive, setInspectedArchive] = useState<ArchiveIndex>(-1)
-  const [domainExpanded, setDomainExpanded] = useState(false)
+  const [visualMode, setVisualMode] = useState<VisualMode>('studio')
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [activeMovement, setActiveMovement] = useState<MovementIndex>(0)
+  const [focusedArtifact, setFocusedArtifact] = useState<ArtifactIndex>(-1)
+  const [inspectedArtifact, setInspectedArtifact] = useState<ArtifactIndex>(-1)
   const [finaleActive, setFinaleActive] = useState(false)
-  const [matterLaunched, setMatterLaunched] = useState(false)
-  const [aimLock, setAimLock] = useState(false)
 
   const scrollRef = useRef<ScrollController | null>(null)
   const copy = COPY[lang]
 
   useEffect(() => {
-    worldState.lang = lang
+    studioState.lang = lang
     document.documentElement.lang = lang
     document.title = COPY[lang].title
   }, [lang])
 
   useEffect(() => {
     const controller = createScrollController({
-      onChapterChange: (chapter) => setActiveChapter(chapter),
-      onFocusArchive: (idx) => setFocusedArchive(idx),
-      onDomainChange: (expanded) => setDomainExpanded(expanded),
+      onMovementChange: (movement) => setActiveMovement(movement),
+      onFocusArtifact: (artifact) => setFocusedArtifact(artifact),
       onFinaleChange: (active) => setFinaleActive(active),
     })
     scrollRef.current = controller
@@ -49,82 +48,109 @@ export function App() {
     }
   }, [])
 
-  // Pause Lenis scrolling when solid dossier is open OR user holds Act IV central RK2 aim lock
+  // Pause Lenis scroll while Live 3D ArtifactInspector is open
   useEffect(() => {
-    scrollRef.current?.setPaused(inspectedArchive >= 0 || aimLock)
-  }, [inspectedArchive, aimLock])
+    scrollRef.current?.setPaused(inspectedArtifact >= 0)
+  }, [inspectedArtifact])
 
-  const handleLoadProgress = useCallback((p: number) => {
-    setLoadProgress(p)
+  const handleLoadProgress = useCallback((progress: number) => {
+    setLoadProgress(progress)
   }, [])
 
   const handleReady = useCallback(() => {
     setReady(true)
   }, [])
 
+  const handleChangeLang = useCallback((nextLang: Lang) => {
+    setLang(nextLang)
+    studioSound.playTick()
+  }, [])
+
   const handleChangeMode = useCallback((mode: VisualMode) => {
-    worldState.visualMode = mode
+    studioState.visualMode = mode
     setVisualMode(mode)
+    studioSound.playTick()
   }, [])
 
-  const handleSelectArchive = useCallback((idx: ArchiveIndex) => {
-    worldState.inspectedArchive = idx
-    setInspectedArchive(idx)
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev
+      studioState.soundEnabled = next
+      studioSound.setEnabled(next)
+      if (next) {
+        studioSound.playTick()
+      }
+      return next
+    })
   }, [])
 
-  const handleCloseDossier = useCallback(() => {
-    worldState.inspectedArchive = -1
-    setInspectedArchive(-1)
-    scrollRef.current?.setPaused(false)
-  }, [])
-
-  const handleExpandDomain = useCallback(() => {
-    triggerDomainExpansion()
-    setDomainExpanded(true)
-    if (worldState.scrollProgress < 0.84) {
-      scrollRef.current?.scrollToProgress(0.86)
+  const handleSelectArtifact = useCallback((idx: ArtifactIndex) => {
+    studioState.inspectedArtifact = idx
+    setInspectedArtifact(idx)
+    if (idx >= 0) {
+      studioSound.playPulse()
     }
   }, [])
 
-  const handleJumpChapter = useCallback((progress: number) => {
-    worldState.inspectedArchive = -1
-    setInspectedArchive(-1)
-    setAimLock(false)
-    worldState.aimLock = false
+  const handleCloseInspector = useCallback(() => {
+    studioState.inspectedArtifact = -1
+    setInspectedArtifact(-1)
+    scrollRef.current?.setPaused(false)
+    studioSound.playTick()
+  }, [])
+
+  const handleJumpMovement = useCallback((progress: number) => {
+    studioState.inspectedArtifact = -1
+    setInspectedArtifact(-1)
     scrollRef.current?.setPaused(false)
     if (progress <= 0.01) {
-      resetDomainForReplay()
+      resetStudioForReplay()
     }
+    studioSound.playTick()
     scrollRef.current?.scrollToProgress(progress)
   }, [])
 
-  // Keyboard shortcuts 1..5 for accessible chapter jump
+  const handleScrubProgress = useCallback((progress: number) => {
+    scrollRef.current?.scrollToProgress(progress, 0.22)
+  }, [])
+
+  // Keyboard shortcuts: 1-4 jump movements, Escape closes inspector, M toggles sound
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return
+      }
+
+      if (e.key === 'Escape') {
+        if (studioState.inspectedArtifact >= 0) {
+          e.preventDefault()
+          handleCloseInspector()
+        }
+        return
+      }
+
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault()
+        handleToggleSound()
+        return
+      }
+
       const idx = Number(e.key) - 1
-      if (idx >= 0 && idx < CHAPTER_JUMP.length) {
-        handleJumpChapter(CHAPTER_JUMP[idx] ?? 0)
+      if (e.key >= '1' && e.key <= '4' && idx >= 0 && idx < MOVEMENT_JUMP.length) {
+        e.preventDefault()
+        handleJumpMovement(MOVEMENT_JUMP[idx] ?? 0)
       }
     }
+
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleJumpChapter])
-
-  const handleSlash = useCallback(() => {}, [])
-
-  const handleMatterLaunch = useCallback(() => {
-    setMatterLaunched(true)
-  }, [])
-
-  const handleAimLockChange = useCallback((locked: boolean) => {
-    setAimLock(locked)
-  }, [])
-
-  const inspectedSpec =
-    inspectedArchive === 0 || inspectedArchive === 1 || inspectedArchive === 2
-      ? copy.ch3.archives[inspectedArchive]
-      : null
+  }, [handleCloseInspector, handleJumpMovement, handleToggleSound])
 
   return (
     <>
@@ -133,16 +159,13 @@ export function App() {
       </a>
 
       <WorldStage
-        lang={lang}
         copy={copy}
-        activeChapter={activeChapter}
+        activeMovement={activeMovement}
+        inspectedArtifact={inspectedArtifact}
         visualMode={visualMode}
         onLoadProgress={handleLoadProgress}
         onReady={handleReady}
-        onSelectArchive={handleSelectArchive}
-        onSlash={handleSlash}
-        onMatterLaunch={handleMatterLaunch}
-        onAimLockChange={handleAimLockChange}
+        onSelectArtifact={handleSelectArtifact}
       />
 
       <Preloader ready={ready} progress={loadProgress} copy={copy.preloader} />
@@ -150,32 +173,40 @@ export function App() {
       <EditorialChrome
         lang={lang}
         visualMode={visualMode}
-        activeChapter={activeChapter}
-        dossierOpen={inspectedArchive >= 0}
+        soundEnabled={soundEnabled}
+        activeMovement={activeMovement}
+        inspectorOpen={inspectedArtifact >= 0}
         copy={copy.chrome}
-        onChangeLang={setLang}
+        onChangeLang={handleChangeLang}
         onChangeMode={handleChangeMode}
-        onJumpChapter={handleJumpChapter}
+        onToggleSound={handleToggleSound}
+        onJumpMovement={handleJumpMovement}
+        onScrubProgress={handleScrubProgress}
       />
 
       <ChapterOverlays
+        lang={lang}
+        ready={ready}
         copy={copy}
-        activeChapter={activeChapter}
-        focusedArchive={focusedArchive}
-        inspectedArchive={inspectedArchive}
-        domainExpanded={domainExpanded}
+        activeMovement={activeMovement}
+        focusedArtifact={focusedArtifact}
+        inspectedArtifact={inspectedArtifact}
         finaleActive={finaleActive}
-        matterLaunched={matterLaunched}
-        aimLock={aimLock}
-        onInspectArchive={(idx) => handleSelectArchive(idx)}
-        onExpandDomain={handleExpandDomain}
-        onReturnTop={() => handleJumpChapter(0)}
+        onInspectArtifact={handleSelectArtifact}
+        onJumpToProgress={handleJumpMovement}
+        onReturnTop={() => handleJumpMovement(0)}
       />
 
-      <ArchiveDossier
-        spec={inspectedSpec}
-        copy={copy.ch3}
-        onClose={handleCloseDossier}
+      <ArtifactInspector
+        inspectedArtifact={inspectedArtifact}
+        copy={copy.artifacts}
+        onClose={handleCloseInspector}
+        onSelectArtifact={handleSelectArtifact}
+      />
+
+      <ContextualCursor
+        copy={copy.cursor}
+        inspectorOpen={inspectedArtifact >= 0}
       />
 
       <div className="scroll-track" aria-hidden="true" />

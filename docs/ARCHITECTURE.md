@@ -1,26 +1,33 @@
-# CARBONIBON v5 — Multi-World Optical Cinema Architecture (`ARCHITECTURE.md`)
+# CARBONIBON v6 — Architecture
 
-## 1. Unified Frame Execution (`src/engine/ticker.ts`)
-1. `ORDER.SCROLL (0)` — `Lenis.raf(time)` updates smooth scroll `0..1` across the `820vh` track, enforces `history.scrollRestoration = 'manual'`, drives Bayer/fluid transition seams across world boundaries (`0.25 / 0.50 / 0.77 / 0.93`), triggers Katana Vorticity Cleave and Horizon Collapse, and integrates Sanctuary crystal turntable inertia (`exp(-2.6 * dt)`).
-2. `ORDER.CAMERA (1)` — `CinemaCameraRig` updates 4 independent world cameras with **critically damped second-order spring physics** (`c = 2 * sqrt(k)`) and **6-DOF 3-octave 1D fBm Brownian steadicam drift** (`DDW-X/lusion.co` §5.4 + `zakky8/web-optimization`), replacing any linear `-Z` corridor rail.
-3. `ORDER.RENDER (2)` — Steps the `128×128` Eulerian Navier-Stokes solver (`InkFluidSim`), renders **1 active 3D world when settled (`3–5` draw calls)** or **2 worlds into Dual-FBO `worldTargetA`/`worldTargetB` (`7–10` draw calls, `<= 16` hard budget)** across optical portal seams (`0.21–0.29`, `0.47–0.54`, `0.74–0.81`), projects the active World 2 obsidian crystal anchor for the Igloo-style SVG leader line, and executes `ObsidianPostPass`.
-4. `ORDER.UI (3)` — Updates CSS custom property `--scroll-progress` and mutates the World 2 `<svg class="specimen-leader">` polyline attributes directly in-place with zero React re-renders.
+## Core Thesis
+**CARBONIBON v6** is a single-world, pure-procedural **WebGL2 / GLSL3 Studio Monograph** with **zero static raster PNG/WebP artwork** and **zero external `.glb`/`.hdr` files**. Every sculptural form, mirror reflection, kinetic monolith, and neural/optical artifact is synthesized live on the GPU and orchestrated on a single zero-GC `Tempus` frame loop synced with `Lenis` smooth scroll.
 
-## 2. Four Autonomous 3D Worlds & Dual-FBO Transitions (`src/scene/`)
-- **`world/SculpturalCoreWorld.ts` (`shaders/sculpturalCore.glsl.ts`) — World 0:**
-  - Volumetric studio obsidian dome + analytical Liquid-Obsidian Torus-Knot sculpture (`TorusKnotGeometry` with vertex-stage finite-difference GPU normal re-derivation `normalize(cross(D(p + eps*T) - D(p), D(p + eps*B) - D(p)))`, Lusion Liquid Glass Fresnel/Snell/Beer-Lambert optics, diegetic interior `cover_architect.webp` refraction revealed by drag, sharp Katana Cleave split) + `1,400/2,800` GPU 3D Simplex curl-noise ribbon particles + 3 tilted razor gyro rings (`modelMatrix * instanceMatrix`). **4 draw calls**.
-  - Camera performs a 3/4 spherical orbit rising overhead and plunging into the luminous aperture into Portal 0 (`Gravitational Iris Portal Dive`).
-- **`world/MobiusAbyssWorld.ts` (`shaders/mobiusWarp.glsl.ts`, `ShardSwarm.ts`, `KineticTypography.ts`) — World 1:**
-  - Exact Lusion §5.5 **4D Conformal Hypersphere Möbius Warp** (`R³ -> S³ ⊂ R⁴ -> Isoclinic Double Rotation -> R³`, safely denominator-clamped `max(0.32, 1.0 - c.w)`) engraved with conformal `spread_shatter.webp` ink relief and 3D Gravity Well local curvature bend + `54/84` evenly-dispersed beveled shards + Jacobian-caustic `CODE AS PHYSICS` / `KOD DEĞİL, FİZİK` 3D typography. **3 draw calls**.
-  - Camera flies a helical 3D S-curve with dynamic Dutch bank (`±10°`) and FOV breath, exiting via Portal 1 (`Fluid-Advected Optical Shear Fold`).
-- **`world/SpecimenSanctuaryWorld.ts` (`shaders/obsidianSpecimen.glsl.ts`, `fractureGeometry.ts`) — World 2:**
-  - Active-Theory-inspired monochrome obsidian-mist sky dome with volumetric light shafts + floating silver ash dust + **3 asymmetric Voronoi-chiseled obsidian crystal specimens** (`AXON-01`, `CARBON V5`, `AI × PHYSICS`) arranged in a wide `120°` equilateral sanctuary constellation (`r = 9.2`). Each crystal blends facet and smooth normals (`N = normalize(0.72 * N_facet + 0.58 * N_smooth)`) and refracts its embedded `.webp` artwork (`panel_axon`, `panel_engine`, `panel_physics`) in true 3D interior depth via inverse model-space Snell refraction and Beer-Lambert absorption. **5 draw calls**.
-  - Camera sweeps a `220°` orbital spline placing each focused crystal cleanly in the golden third opposite frameless editorial type connected by a real-time 3D-projected SVG leader line, then orbits into a macro close-up when `ArchiveDossier` opens (exiting via Portal 2 `Gravitational Eclipse Breach`).
-- **`world/EventHorizonWorld.ts` (`BlackHoleSingularity.ts`, `SlingshotComets.ts`, `shaders/blackHole.glsl.ts`, `shaders/flammFunnel.glsl.ts`) — World 3:**
-  - Schwarzschild null-geodesic raymarcher (`52/84` steps, anti-aliased horizon silhouette, gravitationally lensed micro-starfield, `uFluidDye` vortex lensing, `uEclipseCalm` corona settling) + analytical Flamm's Paraboloid geodesic contour funnel + spherical `domain_hand.webp` seal dissolving cleanly before Eclipse (`>= 0.90`) + `MAX_COMETS = 420` RK2 streaks (safe outer orbit radius `>= 7.4`) + extruded 3D RK2 aim trajectory ribbon. **5 draw calls**.
+## Open-Source Studio Foundations (Raided & Fused)
+1. **`edankwan/The-Spirit`** — Analytical 4D simplex-derivative curl noise (`spiritSim.glsl.ts`), ping-pong Float/HalfFloat GPGPU position simulation, and opaque self-shadowing alternating equilateral micro-triangles (`spiritRender.glsl.ts`, `SpiritSculpture.ts`).
+2. **`dayinji/sen-3d-resume` + `pmndrs/drei-vanilla` + `Sujenphea/xylophone`** — Unified architectural obsidian stage grounded by a true planar wet-obsidian mirror floor (virtual reflected camera + Lengyel oblique near-clip projection + 3-pass Kawase blur in `ObsidianMirrorFloor.ts`), rotating procedural PMREM studio light strips (`StudioEnvironment.ts`), 64-blade single-draw `InstancedMesh` kinetic monolith colonnade (`KineticMonolithRing.ts`), and orbital-around-focus `paraQuat` camera parallax + symmetric `dwell(t)` scroll plateaus + `1.22×` portrait pullback (`StudioCameraRig.ts`).
+3. **`basementstudio/website-2k25` + `bizarro/bruno-arizio` + `darkroomengineering/satus`** — Live 3D Split-Grid `ArtifactInspector` (`cols 1–8` live spring-draggable WebGL stage + `.with-dots` hairline, `cols 9–12` hairline spec ledger), diagonal-hatch project index strip (`.with-diagonal-lines`), overflow-masked `LineReveal`, scroll-scrubbed `ProgressText` with `.sr-only` fallback, interactive ARIA draggable Lenis scrollbar, spring contextual cursor, and muted-by-default procedural Web Audio synth (`sound.ts`).
 
-## 3. Core WebGL2 Pipeline & Anti-AI Editorial UI
-- **`InkFluidSim.ts`:** `128×128` velocity/curl/divergence/Jacobi pressure + `256²`/`384²` dye double FBOs with `HalfFloatType` probe & signed `UnsignedByteType` fallback.
-- **`ObsidianPostPass.ts` (`shaders/obsidianPost.glsl.ts`):** Dual-FBO optical world transition pass (bypassed when settled), quarter-res separable bloom, ACES monochrome grading, 35mm silver-halide micro-grain, Katana flash trace, shadow-gated `MANGA` `45°` Ben-Day halftone + Sobel edges, and `DARK` nocturnal grade.
-- **`CarbonWorldEngine.ts`:** Priority `cover_architect.webp` boot + `1×1` scratch FBO PSO pre-warming across fluid, post, and all 4 autonomous worlds; async background streaming of the remaining 5 plates; forced `resize(true)`; clamped DPR (`<= 1.75` desktop, `<= 1.35` mobile); zero-GC frame loops; `.dispose()`.
-- **Editorial UI (`EditorialChrome.tsx`, `ChapterOverlays.tsx`, `ArchiveDossier.tsx`):** Corner `+` crop marks (Lusion), minimalist Roman chapter spine (`I..V`), zero boxed gradient wrappers, zero SaaS pills/blur, zero mono `01 //` slash badges, live `EN <-> TR` (`ğüşıöçĞÜŞİÖÇ`) parity, and `.GLA11y` accessible live region.
+## Runtime Frame Pipeline (`src/engine/ticker.ts`)
+```text
+ORDER.SCROLL (0)  -> Lenis smooth scroll, movement/artifact focus bands, shockwave decay
+ORDER.CAMERA (1)  -> StudioCameraRig orbital-focus paraQuat + sub-stepped critically damped springs
+ORDER.SIM    (2)  -> SpiritSculpture ping-pong Float FBO 4D curl-noise + 4-form morph step
+ORDER.RENDER (3)  -> ObsidianMirrorFloor oblique reflection + 3-pass Kawase blur -> main scene -> 4-pass Kawase bloom & ACES filmic StudioPostPass
+ORDER.UI     (4)  -> Imperative DOM writes (ARIA scrollbar thumb, ProgressText word illumination, ContextualCursor)
+```
+
+## Four Continuous Movements (`0.00 -> 1.00`)
+| Movement | Scroll Range | Live 3D Composition | Interactive Verb |
+| :--- | :--- | :--- | :--- |
+| **I — Matter** | `0.00–0.24` | 36,864 (`192²`) / 16,384 (`128²`) self-shadowing micro-triangles forming a floating Möbius toroid reflected in the wet obsidian mirror + 64 monolith colonnade | Pointer 3D curl-noise sculpting; click/tap radial floor & monolith shockwave |
+| **II — Architecture** | `0.24–0.48` | GPGPU morph into a brutalist hyperbolic ribbed vault as the 64 obsidian monoliths rise & ripple in a damped-pendulum wave | Hold pointer to condense particle field; scroll-scrubbed manifesto |
+| **III — Artifacts** | `0.48–0.78` | Outer low perimeter mist frames 3 live procedural PBR 3D artifacts: `AXON-01` (bilateral gyri cortex + pulsing axons/nodes), `CARBON ENGINE` (counter-rotating titanium gimbals + smoked optical core), `AI × PHYSICS` (Flamm paraboloid + orbiting geodesics) | Click artifact or bottom diagonal-hatch ledger to enter Live 3D Split-Grid Inspector (`InspectableViewer`) and spring-drag orbit (`k=64, c=16`) |
+| **IV — Horizon & Eclipse** | `0.78–1.00` | Interstellar-style tilted relativistic accretion disk + Einstein lensing halo circling a pitch-black Event Horizon & Fresnel photon ring reflected in the mirror floor | Hold to amplify gravitational spin; toggle `STUDIO / NOIR / WIRE`, Web Audio, `EN ↔ TR` |
+
+## GPU & Reliability Guardrails
+- **WebGL2 GLSL3 Strictness:** `glslVersion: THREE.GLSL3` on every `RawShaderMaterial` (no manual `#version 300 es`), non-premultiplied alpha, single 3-vertex fullscreen triangles.
+- **Float FBO Probing:** `EXT_color_buffer_float` `FloatType` -> `HalfFloatType` completeness probe with safe CPU fallback for GPGPU and `UnsignedByteType` fallback for mirror/post targets.
+- **Clamped AdaptiveDpr & Forced Resize:** `resize(true)` in constructor + `webglcontextrestored`; DPR capped at `<= 1.75` desktop (`<= 1.0` above `2048px`) and `<= 1.35` mobile/touch.
+- **`1×1` Scratch PSO Pre-Warming:** Compiles & warms GPGPU, mirror, PBR world, and Kawase post passes before dismissing `Preloader`.
+- **Clean Disposal:** Every geometry, material, FBO, PMREM target, audio context, and event listener is torn down in `CarbonStudioEngine.dispose()`.

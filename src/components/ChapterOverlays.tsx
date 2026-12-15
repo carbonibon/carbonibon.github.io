@@ -1,44 +1,159 @@
 import gsap from 'gsap'
-import { useEffect, useRef, useState } from 'react'
-import type { MangaCopy } from '../content/copy'
-import { worldState } from '../engine/store'
-import type { ArchiveIndex, ChapterIndex } from '../engine/store'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Lang, StudioCopy } from '../content/copy'
+import { studioSound } from '../engine/sound'
+import { studioState } from '../engine/store'
+import type { ArtifactIndex, MovementIndex } from '../engine/store'
 import { ORDER, onFrame } from '../engine/ticker'
 
 interface ChapterOverlaysProps {
-  copy: MangaCopy
-  activeChapter: ChapterIndex
-  focusedArchive: ArchiveIndex
-  inspectedArchive: ArchiveIndex
-  domainExpanded: boolean
+  lang: Lang
+  ready: boolean
+  copy: StudioCopy
+  activeMovement: MovementIndex
+  focusedArtifact: ArtifactIndex
+  inspectedArtifact: ArtifactIndex
   finaleActive: boolean
-  matterLaunched: boolean
-  aimLock: boolean
-  onInspectArchive: (index: 0 | 1 | 2) => void
-  onExpandDomain: () => void
+  onInspectArtifact: (index: 0 | 1 | 2) => void
+  onJumpToProgress: (progress: number) => void
   onReturnTop: () => void
 }
 
+interface LineRevealProps {
+  text: string
+  className?: string
+}
+
+function LineReveal({ text, className }: LineRevealProps) {
+  return (
+    <span className={`line-reveal ${className ?? ''}`}>
+      <span className="line-reveal__inner" data-line-reveal>
+        {text}
+      </span>
+    </span>
+  )
+}
+
+interface ProgressTextProps {
+  text: string
+  startProgress: number
+  endProgress: number
+  dimOpacity?: number
+}
+
+function ProgressText({
+  text,
+  startProgress,
+  endProgress,
+  dimOpacity = 0.48,
+}: ProgressTextProps) {
+  const containerRef = useRef<HTMLSpanElement | null>(null)
+  const wordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const lastOpacitiesRef = useRef<Float32Array>(new Float32Array(0))
+
+  const words = useMemo(() => text.split(/\s+/).filter(Boolean), [text])
+
+  useEffect(() => {
+    wordRefs.current.length = words.length
+    lastOpacitiesRef.current = new Float32Array(words.length).fill(-1)
+    let wasScrubbing = false
+
+    const offUi = onFrame(() => {
+      const container = containerRef.current
+      if (!container) return
+
+      const p = studioState.smoothScroll
+      const isScrubbing = p >= startProgress - 0.04 && p <= endProgress + 0.04
+      if (isScrubbing !== wasScrubbing) {
+        wasScrubbing = isScrubbing
+        if (isScrubbing) {
+          container.setAttribute('data-scrubbing', '')
+        } else {
+          container.removeAttribute('data-scrubbing')
+        }
+      }
+
+      const count = words.length
+      if (count === 0) return
+
+      const prevCache = lastOpacitiesRef.current
+      if (studioState.reducedMotion) {
+        for (let i = 0; i < count; i++) {
+          if (prevCache[i] !== 1) {
+            const el = wordRefs.current[i]
+            if (el) {
+              el.style.opacity = '1'
+              prevCache[i] = 1
+            }
+          }
+        }
+        return
+      }
+
+      const span = Math.max(0.001, endProgress - startProgress)
+      const t = Math.max(0, Math.min(1, (p - startProgress) / span))
+      const windowWidth = Math.min(0.28, 2.2 / Math.max(count, 1))
+      const denom = Math.max(count - 1, 1)
+
+      for (let i = 0; i < count; i++) {
+        const wordStart = (i / denom) * (1 - windowWidth)
+        const local = Math.max(0, Math.min(1, (t - wordStart) / windowWidth))
+        const opacity = dimOpacity + (1 - dimOpacity) * local
+        const prev = prevCache[i] ?? -1
+        if (Math.abs(opacity - prev) > 0.004) {
+          const el = wordRefs.current[i]
+          if (el) {
+            el.style.opacity = opacity.toFixed(3)
+            prevCache[i] = opacity
+          }
+        }
+      }
+    }, ORDER.UI)
+
+    return () => {
+      offUi()
+      containerRef.current?.removeAttribute('data-scrubbing')
+    }
+  }, [words, startProgress, endProgress, dimOpacity])
+
+  return (
+    <p className="progress-text">
+      <span className="sr-only">{text}</span>
+      <span ref={containerRef} className="progress-text__visual" aria-hidden="true">
+        {words.map((word, idx) => (
+          <span key={`${idx}-${word}`} className="progress-text__token">
+            <span
+              ref={(el) => {
+                wordRefs.current[idx] = el
+              }}
+              className="progress-text__word"
+              style={{ opacity: dimOpacity }}
+            >
+              {word}
+            </span>
+            {idx < words.length - 1 ? ' ' : ''}
+          </span>
+        ))}
+      </span>
+    </p>
+  )
+}
+
 export function ChapterOverlays({
+  lang,
+  ready,
   copy,
-  activeChapter,
-  focusedArchive,
-  inspectedArchive,
-  domainExpanded,
+  activeMovement,
+  focusedArtifact,
+  inspectedArtifact,
   finaleActive,
-  matterLaunched,
-  aimLock,
-  onInspectArchive,
-  onExpandDomain,
+  onInspectArtifact,
+  onJumpToProgress,
   onReturnTop,
 }: ChapterOverlaysProps) {
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
   const stageRef = useRef<HTMLElement | null>(null)
-  const leaderSvgRef = useRef<SVGSVGElement | null>(null)
-  const leaderLineRef = useRef<SVGPolylineElement | null>(null)
-  const leaderDotRef = useRef<SVGRectElement | null>(null)
-  const editorialRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -48,82 +163,53 @@ export function ChapterOverlays({
     }
   }, [])
 
-  // Zero-GC Tempus RAF update driving the Igloo-style 3D Specimen SVG leader line directly on DOM
-  useEffect(() => {
-    const offUi = onFrame(() => {
-      const svg = leaderSvgRef.current
-      const poly = leaderLineRef.current
-      const dot = leaderDotRef.current
-      const edEl = editorialRef.current
-      if (!svg || !poly || !dot) return
-
-      const anchor = worldState.specimenAnchor
-      if (!anchor.visible || inspectedArchive >= 0 || !edEl) {
-        svg.style.opacity = '0'
-        return
-      }
-
-      const rect = edEl.getBoundingClientRect()
-      if (rect.width <= 10 || rect.height <= 10) {
-        svg.style.opacity = '0'
-        return
-      }
-
-      const w = window.innerWidth
-      const h = window.innerHeight
-      const ax = Math.max(40, Math.min(w - 40, anchor.x))
-      const ay = Math.max(80, Math.min(h - 80, anchor.y))
-
-      const endX = anchor.side === 'right' ? rect.left - 18 : rect.right + 18
-      const endY = rect.top + rect.height * 0.36
-
-      if (
-        (anchor.side === 'right' && ax >= endX - 24) ||
-        (anchor.side === 'left' && ax <= endX + 24)
-      ) {
-        svg.style.opacity = '0'
-        return
-      }
-
-      const elbowGap = Math.max(18, Math.min(68, Math.abs(endX - ax) * 0.35))
-      const midX = anchor.side === 'right'
-        ? Math.min(ax + elbowGap, endX - 18)
-        : Math.max(ax - elbowGap, endX + 18)
-
-      poly.setAttribute('points', `${ax.toFixed(1)},${ay.toFixed(1)} ${midX.toFixed(1)},${endY.toFixed(1)} ${endX.toFixed(1)},${endY.toFixed(1)}`)
-      dot.setAttribute('x', (ax - 3).toFixed(1))
-      dot.setAttribute('y', (ay - 3).toFixed(1))
-      svg.style.opacity = '1'
-    }, ORDER.UI)
-
-    return offUi
-  }, [inspectedArchive])
-
-  // GSAP reveal inside scoped gsap.context
+  // Bruno-Arizio upward overflow-masked line reveals via scoped gsap.context
   useEffect(() => {
     const el = stageRef.current
-    if (!el || worldState.reducedMotion) return
+    if (!el || !ready || studioState.reducedMotion || inspectedArtifact >= 0) return
+
     const ctx = gsap.context(() => {
-      const targets = el.querySelectorAll('.chapter-layer.is-visible [data-reveal]')
-      if (targets.length === 0) return
-      gsap.fromTo(
-        targets,
-        { y: 12 },
-        {
-          y: 0,
-          duration: 0.42,
-          stagger: 0.04,
-          ease: 'power3.out',
-          overwrite: 'auto',
-          clearProps: 'transform',
-        },
-      )
+      const lineTargets = el.querySelectorAll('.movement-layer.is-visible [data-line-reveal]')
+      if (lineTargets.length > 0) {
+        gsap.fromTo(
+          lineTargets,
+          { yPercent: 108 },
+          {
+            yPercent: 0,
+            duration: 0.9,
+            stagger: 0.07,
+            ease: 'power4.out',
+            overwrite: 'auto',
+            clearProps: 'transform',
+          },
+        )
+      }
+
+      const fadeTargets = el.querySelectorAll('.movement-layer.is-visible [data-fade-reveal]')
+      if (fadeTargets.length > 0) {
+        gsap.fromTo(
+          fadeTargets,
+          { y: 12, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            delay: 0.1,
+            stagger: 0.05,
+            ease: 'power3.out',
+            overwrite: 'auto',
+            clearProps: 'transform,opacity',
+          },
+        )
+      }
     }, stageRef)
+
     return () => ctx.revert()
-  }, [activeChapter, focusedArchive, finaleActive, domainExpanded, inspectedArchive])
+  }, [ready, lang, activeMovement, focusedArtifact, finaleActive, inspectedArtifact])
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText('carbonibon')
+    studioSound.playTick()
     setCopied(true)
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current)
@@ -131,150 +217,219 @@ export function ChapterOverlays({
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
   }
 
-  const activeSpec =
-    focusedArchive === 0 || focusedArchive === 1 || focusedArchive === 2
-      ? copy.ch3.archives[focusedArchive]
-      : null
+  const hideOverlays = inspectedArtifact >= 0
+  const showHero = activeMovement === 0 && !hideOverlays
+  const showArch = activeMovement === 1 && !hideOverlays
+  const showArtifacts = activeMovement === 2 && !hideOverlays
+  const showHorizon = activeMovement === 3 && !finaleActive && !hideOverlays
+  const showFinale = finaleActive && !hideOverlays
 
-  const hideOverlays = inspectedArchive >= 0
-  const showCh1 = activeChapter === 0 && !hideOverlays
-  const showCh2 = activeChapter === 1 && !hideOverlays
-  const showCh3 = activeChapter === 2 && activeSpec !== null && !hideOverlays
-  const showCh4 = activeChapter === 3 && !finaleActive && !hideOverlays
-  const showCh5 = finaleActive && !hideOverlays
+  const activeSpec =
+    focusedArtifact === 0 || focusedArtifact === 1 || focusedArtifact === 2
+      ? copy.artifacts.items[focusedArtifact]
+      : copy.artifacts.items[0]
+
+  const captionSideClass =
+    activeSpec.index === 1 ? 'artifact-caption--left' : 'artifact-caption--right'
 
   return (
-    <main ref={stageRef} id="main-content" className="chapter-stage">
-      {/* WORLD 0: SCULPTURAL CORE */}
-      <section className={`chapter-layer ch1 ${showCh1 ? 'is-visible' : ''}`} aria-hidden={!showCh1}>
-        <div className="ch1__row">
-          <div>
-            <span className="ch1__jp" data-reveal>
-              {copy.ch1.jpStamp}
-            </span>
-            <h1 className="ch1__title" data-reveal>
-              {copy.ch1.title}
+    <main ref={stageRef} id="main-content" className="movement-stage">
+      {/* MOVEMENT I: MATTER (0.00 - 0.24) */}
+      <section
+        className={`movement-layer mov-hero ${showHero ? 'is-visible' : ''}`}
+        aria-hidden={!showHero}
+      >
+        <div className="mov-hero__row">
+          <div className="mov-hero__lockup">
+            <p className="mov-hero__index" data-fade-reveal>
+              {copy.hero.index}
+            </p>
+            <h1 className="mov-hero__title" key={`hero-${lang}`}>
+              <LineReveal text={copy.hero.title} />
             </h1>
-            <p className="ch1__sub" data-reveal>
-              {copy.ch1.sub}
+            <p className="mov-hero__lead" data-fade-reveal>
+              {copy.hero.lead}
             </p>
           </div>
-          <div className="ch1__cue" data-reveal>
-            <span>{copy.ch1.cue}</span>
-            <span className="ch1__cue-bar" />
+
+          <div className="mov-hero__cue" data-fade-reveal>
+            <span>{copy.hero.cue}</span>
+            <span className="mov-hero__cue-rule" aria-hidden="true" />
           </div>
         </div>
       </section>
 
-      {/* WORLD 1: 4D MÖBIUS ABYSS */}
-      <section className={`chapter-layer ch2 ${showCh2 ? 'is-visible' : ''}`} aria-hidden={!showCh2}>
-        <p className="ch2__line" data-reveal>
-          {copy.ch2.line}
-        </p>
-        <span className="ch2__hint" data-reveal>
-          {copy.ch2.hint}
-        </span>
-      </section>
-
-      {/* WORLD 2: OBSIDIAN SPECIMEN SANCTUARY + IGLOO-STYLE 3D LEADER LINE */}
-      <section className={`chapter-layer ch3 ${showCh3 ? 'is-visible' : ''}`} aria-hidden={!showCh3}>
-        <svg ref={leaderSvgRef} className="specimen-leader" aria-hidden="true">
-          <polyline ref={leaderLineRef} points="0,0 0,0" className="specimen-leader__line" />
-          <rect ref={leaderDotRef} x="0" y="0" width="6" height="6" className="specimen-leader__node" />
-        </svg>
-
-        {activeSpec && (
-          <div
-            ref={editorialRef}
-            className={`ch3__editorial ${
-              activeSpec.index === 1 ? 'ch3__editorial--left' : 'ch3__editorial--right'
-            }`}
-          >
-            <span className="ch3__code" data-reveal>
-              {activeSpec.code} — {copy.ch3.hint}
-            </span>
-            <h2 className="ch3__title" data-reveal>
-              {activeSpec.title}
+      {/* MOVEMENT II: ARCHITECTURE (0.24 - 0.48) */}
+      <section
+        className={`movement-layer mov-arch ${showArch ? 'is-visible' : ''}`}
+        aria-hidden={!showArch}
+      >
+        <div className="mov-arch__row">
+          <div className="mov-arch__column">
+            <h2 className="mov-arch__heading" key={`arch-${lang}`}>
+              <LineReveal text={copy.architecture.heading} />
             </h2>
-            <p className="ch3__sub" data-reveal>
-              {activeSpec.subtitle}
-            </p>
-            <div className="ch3__actions" data-reveal>
-              <button
-                type="button"
-                className="manga-btn manga-btn--solid"
-                onClick={() => onInspectArchive(activeSpec.index)}
-              >
-                {copy.ch3.inspect}
-              </button>
-              {activeSpec.liveUrl && (
-                <a
-                  className="manga-btn"
-                  href={activeSpec.liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {copy.ch3.live} ↗
-                </a>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
 
-      {/* WORLD 3: EVENT HORIZON & RK2 SLINGSHOT */}
-      <section className={`chapter-layer ${showCh4 ? 'is-visible' : ''}`} aria-hidden={!showCh4}>
-        <div className={`ch4-mudra ${domainExpanded ? 'is-hidden' : ''}`}>
-          <h2 className="ch4-mudra__title" data-reveal>
-            {copy.ch4.title}
-          </h2>
-          <p className="ch4-mudra__sub" data-reveal>
-            {copy.ch4.sub}
+            <ProgressText
+              key={`manifesto-${lang}`}
+              text={copy.architecture.manifesto}
+              startProgress={0.25}
+              endProgress={0.45}
+              dimOpacity={0.48}
+            />
+
+            <dl className="arch-specs" data-fade-reveal>
+              {copy.architecture.metrics.map((metric) => (
+                <div key={metric.k} className="arch-specs__row">
+                  <dt className="arch-specs__key">{metric.k}</dt>
+                  <dd className="arch-specs__val">{metric.v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <p className="mov-arch__hint" data-fade-reveal>
+            {copy.architecture.hint}
           </p>
-          <button
-            type="button"
-            className="manga-btn manga-btn--solid"
-            onClick={onExpandDomain}
-          >
-            {copy.ch4.button}
-          </button>
         </div>
-
-        {domainExpanded && (
-          <>
-            <div className={`ch4__reticle ${aimLock ? 'is-locked' : ''}`} aria-hidden="true" />
-            <p className={`ch4__whisper ${matterLaunched ? 'is-dim' : ''}`} data-reveal>
-              {copy.ch4.whisper}
-            </p>
-          </>
-        )}
       </section>
 
-      {/* FINALE: SILENT ECLIPSE EQUILIBRIUM */}
-      <section className={`chapter-layer ch5 ${showCh5 ? 'is-visible' : ''}`} aria-hidden={!showCh5}>
-        <div className="ch5__inner">
-          <div>
-            <p className="ch5__stamp" data-reveal>
-              {copy.ch5.footnote}
+      {/* MOVEMENT III: ARTIFACTS (0.48 - 0.78) */}
+      <section
+        className={`movement-layer mov-artifacts ${showArtifacts ? 'is-visible' : ''}`}
+        aria-hidden={!showArtifacts}
+      >
+        <div
+          key={`caption-${lang}-${activeSpec.index}`}
+          className={`artifact-caption ${captionSideClass}`}
+        >
+          <p className="artifact-caption__meta" data-fade-reveal>
+            <span>{activeSpec.code}</span>
+            <span aria-hidden="true">·</span>
+            <span>{activeSpec.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>{activeSpec.year}</span>
+          </p>
+
+          <h2 className="artifact-caption__title">
+            <LineReveal text={activeSpec.title} />
+          </h2>
+
+          <p className="artifact-caption__sub" data-fade-reveal>
+            {activeSpec.subtitle}
+          </p>
+
+          <div className="artifact-caption__actions" data-fade-reveal>
+            <button
+              type="button"
+              className="studio-btn studio-btn--solid actionable actionable-no-underline"
+              onClick={() => onInspectArtifact(activeSpec.index)}
+            >
+              {copy.artifacts.inspect}
+            </button>
+            {activeSpec.liveUrl && (
+              <a
+                className="studio-btn actionable actionable-no-underline"
+                href={activeSpec.liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => studioSound.playTick()}
+              >
+                {copy.artifacts.live} ↗
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Basement-style Brutalist 3-Row Project Index Strip */}
+        <div className="artifact-index" aria-label={copy.artifacts.heading}>
+          {copy.artifacts.items.map((item) => {
+            const isActive = focusedArtifact === item.index
+            return (
+              <button
+                key={item.index}
+                type="button"
+                className={`artifact-index__row with-dots ${isActive ? 'is-active' : ''}`}
+                aria-current={isActive ? 'true' : undefined}
+                onClick={() => {
+                  if (isActive) {
+                    onInspectArtifact(item.index)
+                  } else {
+                    studioSound.playTick()
+                    onJumpToProgress(item.scrollAnchor)
+                  }
+                }}
+              >
+                <span className="artifact-index__hatch with-diagonal-lines" aria-hidden="true" />
+                <span className="artifact-index__code">{item.code}</span>
+                <span className="artifact-index__title">{item.title}</span>
+                <span className="artifact-index__category">{item.category}</span>
+                <span className="artifact-index__year">{item.year}</span>
+                <span className="artifact-index__cta actionable actionable-no-underline">
+                  {isActive ? `${copy.artifacts.inspect} ↗` : '→'}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* MOVEMENT IV: HORIZON (0.78 - 0.92) */}
+      <section
+        className={`movement-layer mov-horizon ${showHorizon ? 'is-visible' : ''}`}
+        aria-hidden={!showHorizon}
+      >
+        <div className="mov-horizon__lockup">
+          <h2 className="mov-horizon__title" key={`horizon-${lang}`}>
+            <LineReveal text={copy.horizon.title} />
+          </h2>
+          <p className="mov-horizon__sub" data-fade-reveal>
+            {copy.horizon.subtitle}
+          </p>
+          <p className="mov-horizon__hint" data-fade-reveal>
+            {copy.horizon.hint}
+          </p>
+        </div>
+      </section>
+
+      {/* FINALE: SILENT ECLIPSE (0.92 - 1.00) */}
+      <section
+        className={`movement-layer mov-finale ${showFinale ? 'is-visible' : ''}`}
+        aria-hidden={!showFinale}
+      >
+        <div className="mov-finale__row">
+          <div className="mov-finale__lockup">
+            <p className="mov-finale__footnote" data-fade-reveal>
+              {copy.finale.footnote}
             </p>
-            <h2 className="ch5__title" data-reveal>
-              {copy.ch5.title}
+            <h2 className="mov-finale__title" key={`finale-${lang}`}>
+              <LineReveal text={copy.finale.title} />
             </h2>
           </div>
-          <div className="ch5__actions" data-reveal>
+
+          <div className="mov-finale__actions" data-fade-reveal>
             <a
-              className="manga-btn manga-btn--solid"
+              className="studio-btn studio-btn--solid actionable actionable-no-underline"
               href="https://github.com/carbonibon"
               target="_blank"
               rel="noreferrer"
+              onClick={() => studioSound.playTick()}
             >
-              {copy.ch5.github} ↗
+              {copy.finale.github} ↗
             </a>
-            <button type="button" className="manga-btn" onClick={handleCopy}>
-              {copied ? copy.ch5.copied : copy.ch5.copy}
+            <button
+              type="button"
+              className="studio-btn actionable actionable-no-underline"
+              onClick={handleCopy}
+            >
+              {copied ? copy.finale.copied : copy.finale.copy}
             </button>
-            <button type="button" className="manga-btn" onClick={onReturnTop}>
-              {copy.ch5.replay} ↑
+            <button
+              type="button"
+              className="studio-btn actionable actionable-no-underline"
+              onClick={onReturnTop}
+            >
+              {copy.finale.replay} ↑
             </button>
           </div>
         </div>
